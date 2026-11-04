@@ -19,11 +19,37 @@ window.PORTFOLIO_PROJECTS=[
     "tags": [
       "sensors",
       "drones",
-      "field research"
+      "field research",
+      "Isaac Sim",
+      "PX4",
+      "lidar"
     ],
     "pts": [
       "Design and prototype low-cost, projectile-deployed environmental sensors for temperature, moisture, and canopy microclimate in remote forests.",
-      "Own five deliverables for a drone-based forest health monitoring system: deployment platform, low-impact tag attachment mechanism, RF data-retrieval subsystem, deployment-planning software, and projectile-deployed sensors."
+      "Own five deliverables for a drone-based forest health monitoring system: deployment platform, low-impact tag attachment mechanism, RF data-retrieval subsystem, deployment-planning software, and projectile-deployed sensors.",
+      "Building the deployment-planning software in simulation: a drone maps the forest with lidar, the planner finds canopy gaps a sensor can fall through, and PX4 flies the release mission."
+    ],
+    "sections": [
+      {
+        "heading": "Deployment-planning software",
+        "paragraphs": [
+          "The planner answers one question: where can a drone above the canopy launch a sensor so it reaches the ground without hitting a tree? I am developing it in NVIDIA Isaac Sim with the PX4 autopilot in software-in-the-loop, using the Holybro X500 V2 as the reference airframe. Everything below is simulation; hardware testing has not started."
+        ],
+        "bullets": [
+          "Mapping: the drone flies a lawnmower survey with a simulated Livox Mid-360 lidar over a procedurally generated forest whose tree crowns are partly see-through. The point cloud is georeferenced, split into ground and vegetation, and turned into a terrain model.",
+          "Site selection: every candidate point is tested for a clear vertical shaft from above the canopy to the ground. The clear radius each site needs comes from a Monte Carlo drop model with drag, wind gusts, and the drone leaning into the wind.",
+          "Mission: the planner picks well-spread sites, orders them into a short route, and writes a QGroundControl mission that PX4 flies.",
+          "Onboard wind compensation: a companion computer estimates the wind from the drone's tilt over MAVLink and shifts the hover point by the predicted drift before launching the sensor.",
+          "Visual demo: the Isaac Sim window shows planned sites, each launch and the sensor's path, and where every sensor landed, with a camera that follows the drone and the falling sensor."
+        ]
+      },
+      {
+        "heading": "Simulation results",
+        "paragraphs": [
+          "In 5 m/s wind (3 runs x 8 drops), onboard compensation cut the median landing error from 1.16 m to 0.58 m, and all 24 sensors reached the ground cleanly. Without it, one sensor hit a tree.",
+          "Across survey settings, the lidar map recovered the ground over the whole plot with about 1.5 cm elevation error. Flying a cross-hatched survey brought the share of unsafe sites the planner marked as safe close to zero when checked against the simulated foliage."
+        ]
+      }
     ]
   },
   {
