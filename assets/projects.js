@@ -53,6 +53,86 @@ window.PORTFOLIO_PROJECTS=[
     ]
   },
   {
+    "id": "isaac-turtlebot",
+    "short": "TurtleBot3 ROS 2",
+    "name": "ROS 2 Mobile Robot in Isaac Sim",
+    "when": "RAS 455 lab, ASU, Oct 2026",
+    "tags": [
+      "ROS 2",
+      "Isaac Sim",
+      "lidar",
+      "TF",
+      "mobile robots"
+    ],
+    "pts": [
+      "Turned a bare TurtleBot3 Burger model in NVIDIA Isaac Sim 6.2 into a ROS 2 robot by building five OmniGraph Action Graphs: simulation clock, /cmd_vel drive, 2D lidar, camera, and odometry/TF.",
+      "Validated each layer from an external ROS 2 install before adding the next, then traced a silent lidar dropout to the camera's viewport model and fixed it with both sensors still publishing."
+    ],
+    "sections": [
+      {
+        "heading": "What I built",
+        "paragraphs": [
+          "Each graph owns one interface, so a failure at any stage has only one possible cause. All of it runs in simulation; there is no physical robot."
+        ],
+        "bullets": [
+          "Clock: publishes simulation time on /clock so ROS 2 nodes can run with use_sim_time.",
+          "Drive: subscribes to /cmd_vel and feeds a differential controller set to the Burger's 0.16 m wheel separation and 0.025 m wheel radius, which drives the wheel joints.",
+          "Lidar: a 2D RTX lidar on the base_scan link publishes 3,600-beam LaserScan messages on /scan.",
+          "Camera: a forward camera publishes 640x480 rgb8 images and CameraInfo; the published focal length (549.75 px) matches the 18 mm lens setting.",
+          "Odometry and TF: publishes /odom and a single connected tree odom → base_footprint → robot links, with no competing world frame."
+        ]
+      },
+      {
+        "heading": "Results",
+        "bullets": [
+          "A 0.10 m/s forward command moved the robot 0.454 m in a straight line with 3 mm of sideways drift, and a zero command held it still.",
+          "A positive yaw-rate command turned it counter-clockwise, confirming the wheel order and sign conventions.",
+          "Every topic was checked with ros2 topic, hz, tf2_echo and view_frames, and the lidar scan was viewed in RViz2."
+        ]
+      },
+      {
+        "heading": "The bug worth telling",
+        "paragraphs": [
+          "After the camera was added, /scan still showed a publisher but stopped sending messages. I narrowed it down step by step: the lidar's raw output had zero returns, a lidar outside the robot worked, and removing the camera brought the scan back.",
+          "The cause was the roughly 1 m camera model Isaac Sim draws around camera prims. The RTX lidar saw it as real geometry, and every hit fell inside its 1 m minimum range, so all returns were dropped. Hiding the camera's model fixed the lidar while the camera kept rendering. The lesson I kept: re-check every earlier sensor after adding a new one."
+        ]
+      }
+    ]
+  },
+  {
+    "id": "isaac-ur5e",
+    "short": "UR5e in Isaac Sim",
+    "name": "UR5e Arm Control in Isaac Sim",
+    "when": "RAS 455 lab, ASU, Oct 2026",
+    "tags": [
+      "Isaac Sim",
+      "inverse kinematics",
+      "Python",
+      "manipulators"
+    ],
+    "pts": [
+      "Controlled a simulated 6-DOF Universal Robots UR5e three ways: an OmniGraph joint position controller, GUI inverse kinematics with the Robot Poser, and Python scripts.",
+      "Ran joint, Cartesian and rotation moves through a Python IK controller, checking each target's reachability before applying it."
+    ],
+    "sections": [
+      {
+        "heading": "Three control paths",
+        "bullets": [
+          "OmniGraph (joint space): drove all six joints to an absolute radian command that applies every frame while the simulation plays.",
+          "Robot Poser (task space): declared the flange as a robot site so the IK solver could use it as the end effector, then saved a named tool pose with a valid solution.",
+          "Python: used the course's controller class from the Script Editor for joint moves by list and by joint name, an absolute tool move, a Cartesian offset of (+2, -1, +3) cm, and a tool rotation, each returning a success flag."
+        ]
+      },
+      {
+        "heading": "What I took away",
+        "paragraphs": [
+          "Joint commands always execute but say little about where the tool ends up; tool-pose commands are intuitive but only work when IK finds a solution. Only one controller can own the arm at a time, so the OmniGraph controller and Robot Poser tracking had to be off before scripting.",
+          "An IK success flag means the final pose is reachable, not that the path there is collision-free or straight. A status read taken mid-motion showed the flange briefly below the base plane, which is why the next step is motion planning with collision checking."
+        ]
+      }
+    ]
+  },
+  {
     "id": "lanl",
     "demo": "timeline",
     "short": "LANL Hackathon",

@@ -14,9 +14,13 @@ assets/
   resume.js                    Resume text index and keyword search
 projects/
   mit/index.html               MIT Auto-ID Lab
+  isaac-turtlebot/index.html   ROS 2 Mobile Robot in Isaac Sim (RAS 455)
+  isaac-ur5e/index.html        UR5e Arm Control in Isaac Sim (RAS 455)
   lanl/index.html              LANL x ASU Devils Invent
+  pu-automations/index.html    Devils Invent: PU (Plutonium) Automations
   amass/index.html             AMASS Lab Blimp
   arms/index.html              ARMS Club
+  spider/index.html            Spider Arm open-source robotic leg
   wh/index.html                Warehouse Robot Navigation
   sdm/index.html               Sun Devil Motorsports
   ta/index.html                RAS 101 Learning Assistant
