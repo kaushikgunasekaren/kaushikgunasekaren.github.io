@@ -54,6 +54,7 @@ window.PORTFOLIO_PROJECTS=[
   },
   {
     "id": "dynamixel-arm",
+    "demo": "arm-twin",
     "short": "Dynamixel Arm",
     "name": "Teleoperated Dynamixel Robot Arm",
     "when": "RAS 455 final project, ASU, Nov 2026 - in progress",

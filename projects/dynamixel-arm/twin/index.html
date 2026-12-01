@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>6-DOF Arm Digital Twin</title>
+<style>
+  :root {
+    --bg: #0f1115; --panel: #171a21; --line: #262b36; --text: #e6e8ee; --muted: #8a93a6;
+    --accent: #4f8cff; --ok: #3ccf91; --warn: #f2b84b; --bad: #ff5c5c;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  header { display: flex; align-items: center; gap: 12px; padding: 10px 16px;
+           border-bottom: 1px solid var(--line); background: var(--panel); }
+  header h1 { font-size: 15px; margin: 0 auto 0 0; font-weight: 600; }
+  #camhelp { position: absolute; right: 12px; top: 12px; background: #0f1115cc; padding: 6px 10px;
+             border-radius: 8px; font-size: 12px; color: var(--muted); pointer-events: none; }
+  #codebox { display: none; position: fixed; inset: 0; z-index: 10; background: #0f1115ee;
+             align-items: center; justify-content: center; }
+  #codebox form { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 20px;
+                  width: min(320px, calc(100% - 32px)); display: flex; flex-direction: column; gap: 10px; }
+  #codebox h2 { margin: 0; font-size: 16px; } #codebox p { margin: 0; color: var(--muted); }
+  #codebox input { background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 6px;
+                   padding: 10px; font-size: 20px; letter-spacing: .2em; text-align: center; }
+  #camhelp .touch { display: none; }
+  @media (pointer: coarse) { #camhelp .mouse { display: none; } #camhelp .touch { display: inline; } }
+  .pill { padding: 3px 10px; border-radius: 99px; font-size: 12px; background: var(--line); }
+  .pill.ok { background: #143d2c; color: var(--ok); }
+  .pill.bad { background: #4a1d1d; color: var(--bad); }
+  .pill.warn { background: #45361a; color: var(--warn); }
+  main { display: grid; grid-template-columns: 400px 1fr; height: calc(100vh - 51px); }
+  aside { overflow-y: auto; border-right: 1px solid var(--line); padding: 12px; min-width: 0; }
+  body { overflow-x: hidden; }
+  #view { position: relative; min-height: 300px; }
+  #view canvas { display: block; }
+  #tcp { position: absolute; left: 12px; bottom: 12px; background: #0f1115cc; padding: 8px 10px;
+         border-radius: 8px; font-family: ui-monospace, monospace; font-size: 12px; }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+            padding: 10px 12px; margin-bottom: 12px; }
+  section h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted);
+               margin: 0 0 8px; font-weight: 600; }
+  button { background: var(--line); color: var(--text); border: 1px solid #333a48; border-radius: 6px;
+           padding: 6px 10px; cursor: pointer; font: inherit; }
+  button:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled, input:disabled { opacity: .4; cursor: not-allowed; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.on { background: #143d2c; border-color: var(--ok); color: var(--ok); }
+  #estop { background: var(--bad); border-color: var(--bad); color: #fff; font-weight: 700; padding: 8px 16px; }
+  .joint { display: grid; grid-template-columns: 92px 1fr 62px; gap: 8px; align-items: center; margin: 4px 0; }
+  .joint .meas { font-family: ui-monospace, monospace; text-align: right; font-size: 12px; }
+  .joint .name small { color: var(--muted); display: block; font-size: 11px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .grid3 label { display: flex; flex-direction: column; font-size: 11px; color: var(--muted); }
+  input[type=number], select { width: 100%; background: var(--bg); color: var(--text); border: 1px solid var(--line);
+         border-radius: 6px; padding: 5px 6px; font: inherit; }
+  .row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
+  .jog { display: grid; grid-template-columns: 34px repeat(2, 1fr); gap: 4px; align-items: center; }
+  .jog span { color: var(--muted); font-family: ui-monospace, monospace; }
+  .msg { margin-top: 6px; font-size: 12px; color: var(--muted); min-height: 1.4em; }
+  .msg.bad { color: var(--bad); } .msg.ok { color: var(--ok); }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  td, th { padding: 3px 4px; text-align: left; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; }
+  @media (max-width: 800px) {
+    main { grid-template-columns: minmax(0, 1fr); grid-template-rows: 45vh auto; height: auto; }
+    #view { order: -1; height: 45vh; }
+    aside { border-right: 0; }
+    #camhelp { left: 12px; }
+  }
+</style>
+<script src="demo-config.js"></script>
+<script type="importmap">{ "imports": { "three": "./static/vendor/three.module.js" } }</script>
+</head>
+<body>
+<div id="codebox">
+  <form id="codeform">
+    <h2>Access code</h2>
+    <p>Enter the code shown in the robot laptop's terminal.</p>
+    <input id="codein" inputmode="numeric" autocomplete="off" placeholder="6 digits">
+    <button class="primary" type="submit">Connect</button>
+    <div id="codeerr" class="msg bad"></div>
+  </form>
+</div>
+<header>
+  <h1>6-DOF Arm</h1>
+  <span id="conn" class="pill">connecting…</span>
+  <button id="torque">Enable torque</button>
+  <button id="estop" title="Space bar">E-STOP</button>
+</header>
+<main>
+  <aside>
+    <section>
+      <h2>Motion</h2>
+      <div class="row" style="margin-top:0">
+        <button id="home">Home</button>
+        <button id="zero">Zero</button>
+        <button id="stop">Stop</button>
+        <label style="flex:1; display:flex; gap:6px; align-items:center">Speed
+          <input id="speed" type="range" min="5" max="100" value="50"></label>
+        <span id="speedv">50%</span>
+      </div>
+    </section>
+
+    <section>
+      <h2>Joints (deg)</h2>
+      <div id="torquehint" class="msg" style="margin:0 0 6px;color:var(--warn)">Torque is off: click "Enable torque" to move the arm.</div>
+      <div id="joints"></div>
+    </section>
+
+    <section>
+      <h2>Teleoperation (drag the end effector)</h2>
+      <div class="row" style="margin-top:0">
+        <button id="tmove" class="on" title="W">Move (W)</button>
+        <button id="trot" title="E">Rotate (E)</button>
+        <button id="tspace" title="Q">World axes (Q)</button>
+      </div>
+      <div class="row">
+        <label><input id="thold" type="checkbox" checked> hold tool orientation while moving</label>
+      </div>
+      <div id="tmsg" class="msg">Left-drag the arrows/rings on the tool tip. Middle-drag orbits the camera.</div>
+    </section>
+
+    <section>
+      <h2>Cartesian target</h2>
+      <div class="grid3">
+        <label>X mm<input id="px" type="number" step="1"></label>
+        <label>Y mm<input id="py" type="number" step="1"></label>
+        <label>Z mm<input id="pz" type="number" step="1"></label>
+        <label>Roll °<input id="rr" type="number" step="1"></label>
+        <label>Pitch °<input id="rp" type="number" step="1"></label>
+        <label>Yaw °<input id="ry" type="number" step="1"></label>
+      </div>
+      <div class="row">
+        <button id="fill">Use current</button>
+        <button id="go" class="primary">Move (IK)</button>
+        <label><input id="orient" type="checkbox" checked> match orientation</label>
+      </div>
+      <div id="ikmsg" class="msg"></div>
+    </section>
+
+    <section>
+      <h2>Jog (hold to repeat)</h2>
+      <div class="row" style="margin-top:0">
+        <label>Step <select id="stepmm"><option>1</option><option selected>5</option><option>10</option><option>25</option></select> mm</label>
+        <label><select id="stepdeg"><option>1</option><option selected>5</option><option>10</option></select> °</label>
+      </div>
+      <div class="jog" style="margin-top:8px">
+        <span>X</span><button data-jog="x-">−X</button><button data-jog="x+">+X</button>
+        <span>Y</span><button data-jog="y-">−Y</button><button data-jog="y+">+Y</button>
+        <span>Z</span><button data-jog="z-">−Z</button><button data-jog="z+">+Z</button>
+        <span>Rx</span><button data-jog="rx-">−Rx</button><button data-jog="rx+">+Rx</button>
+        <span>Ry</span><button data-jog="ry-">−Ry</button><button data-jog="ry+">+Ry</button>
+        <span>Rz</span><button data-jog="rz-">−Rz</button><button data-jog="rz+">+Rz</button>
+      </div>
+      <div class="msg">Translation is in world axes; rotation is about the tool's axes.</div>
+    </section>
+
+    <section>
+      <h2>Servos</h2>
+      <table><thead><tr><th>Joint</th><th>ID</th><th>Model</th><th>°C</th><th>V</th><th>Err</th></tr></thead>
+        <tbody id="servos"></tbody></table>
+      <div id="buserr" class="msg bad"></div>
+    </section>
+  </aside>
+  <div id="view"><div id="tcp"></div>
+    <div id="camhelp"><span class="mouse">Left drag: move tool · Middle drag: orbit · Shift+middle or right drag: pan · Wheel: zoom</span><span class="touch">Drag the arrows to move the tool · One finger elsewhere: orbit · Two fingers: zoom and pan</span></div></div>
+</main>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from './static/vendor/OrbitControls.js';
+import { TransformControls } from './static/vendor/TransformControls.js';
+
+const D = Math.PI / 180;
+const $ = id => document.getElementById(id);
+// Demo mode: a page that defines window.ARM_DEMO runs the in-browser digital twin
+// (static/sim.js) instead of talking to server.py. Nothing controls a robot.
+const DEMO = window.ARM_DEMO || null;
+const sim = DEMO ? await import('./static/sim.js') : null;
+const cfg = DEMO || await (await fetch('api/config')).json();
+if (DEMO) {
+  ['torque', 'estop'].forEach(id => $(id).style.display = 'none');
+  $('servos').closest('section').style.display = 'none';
+}
+const N = cfg.joints.length;
+let state = null, dragging = -1;
+
+// ---------- websocket
+let ws;
+const getCode = () => { try { return localStorage.getItem('armcode') || ''; } catch { return ''; } };
+function connect() {
+  ws = DEMO ? new sim.SimSocket(DEMO)
+            : new WebSocket(`ws://${location.host}/ws?code=${encodeURIComponent(getCode())}`);
+  ws.onmessage = e => {
+    const m = JSON.parse(e.data);
+    if (m.type === 'state') { state = m; render(); }
+    else if (m.type === 'ik') {
+      const el = $('ikmsg');
+      el.className = 'msg ' + (m.ok ? 'ok' : 'bad');
+      el.textContent = m.ok ? `IK solved (${m.info.attempts} attempt${m.info.attempts > 1 ? 's' : ''})`
+                            : `Unreachable — closest error ${(m.info.err * 1000).toFixed(1)} (mm-equiv.)`;
+    } else if (m.type === 'teleop') {
+      teleBusy = false;
+      setReach(m.ok, m.exact, m.rot_err);
+      if (pendingTele) { const p = pendingTele; pendingTele = null; sendTele(p); }
+    } else if (m.type === 'error') { $('ikmsg').className = 'msg bad'; $('ikmsg').textContent = m.msg; }
+  };
+  ws.onopen = () => { $('codebox').style.display = 'none'; };
+  ws.onclose = e => {
+    $('conn').className = 'pill bad';
+    if (e.code === 4401) {   // server wants an access code (LAN mode)
+      $('conn').textContent = 'access code needed';
+      $('codebox').style.display = 'flex';
+      $('codeerr').textContent = getCode() ? 'Wrong code, try again.' : '';
+      return;
+    }
+    $('conn').textContent = 'disconnected'; setTimeout(connect, 1000);
+  };
+$('codeform').onsubmit = e => {
+  e.preventDefault();
+  try { localStorage.setItem('armcode', $('codein').value.trim()); } catch {}
+  connect();
+};
+}
+const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
+connect();
+
+// ---------- joint sliders
+const jointsEl = $('joints');
+cfg.joints.forEach((j, i) => {
+  const row = document.createElement('div');
+  row.className = 'joint';
+  row.innerHTML = `<div class="name">${j.name}<small>ID ${j.id} · ${j.model}</small></div>
+    <input type="range" min="${(j.limits[0] / D).toFixed(1)}" max="${(j.limits[1] / D).toFixed(1)}" step="0.5">
+    <div class="meas">–</div>`;
+  const s = row.querySelector('input');
+  s.addEventListener('pointerdown', () => dragging = i);
+  s.addEventListener('pointerup', () => dragging = -1);
+  s.addEventListener('input', () => {
+    const q = state.q_target.slice(); q[i] = s.value * D; send({ cmd: 'joints', q });
+  });
+  jointsEl.appendChild(row);
+});
+const sliders = [...jointsEl.querySelectorAll('input')];
+const meas = [...jointsEl.querySelectorAll('.meas')];
+
+// ---------- buttons
+$('torque').onclick = () => send({ cmd: 'torque', on: !state?.torque });
+$('estop').onclick = () => send({ cmd: 'estop' });
+$('home').onclick = () => send({ cmd: 'home' });
+$('zero').onclick = () => send({ cmd: 'joints', q: Array(N).fill(0) });
+$('stop').onclick = () => send({ cmd: 'stop' });
+$('speed').oninput = e => { $('speedv').textContent = e.target.value + '%'; send({ cmd: 'speed', value: e.target.value / 100 }); };
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); send({ cmd: 'estop' }); }
+});
+
+const poseInputs = ['px', 'py', 'pz', 'rr', 'rp', 'ry'].map($);
+$('fill').onclick = () => {
+  if (!state) return;
+  state.tcp.xyz.forEach((v, i) => poseInputs[i].value = (v * 1000).toFixed(1));
+  state.tcp.rpy.forEach((v, i) => poseInputs[3 + i].value = (v / D).toFixed(1));
+};
+$('go').onclick = () => {
+  const v = poseInputs.map(x => parseFloat(x.value));
+  if (v.some(isNaN)) { $('ikmsg').className = 'msg bad'; $('ikmsg').textContent = 'Fill all six fields (try "Use current")'; return; }
+  $('ikmsg').className = 'msg'; $('ikmsg').textContent = 'solving…';
+  send({ cmd: 'pose', xyz: v.slice(0, 3).map(x => x / 1000), rpy: v.slice(3).map(x => x * D), orientation: $('orient').checked });
+};
+
+// jog with hold-to-repeat
+let jogTimer = null;
+function jogOnce(code) {
+  const mm = $('stepmm').value / 1000, dg = $('stepdeg').value * D;
+  const sign = code.endsWith('+') ? 1 : -1, ax = { x: 0, y: 1, z: 2 }[code.at(-2)];
+  const dxyz = [0, 0, 0], drpy = [0, 0, 0];
+  if (code.startsWith('r')) drpy[ax] = sign * dg; else dxyz[ax] = sign * mm;
+  send({ cmd: 'jog', dxyz, drpy, orientation: $('orient').checked });
+}
+document.querySelectorAll('[data-jog]').forEach(b => {
+  b.addEventListener('pointerdown', () => { jogOnce(b.dataset.jog); jogTimer = setInterval(() => jogOnce(b.dataset.jog), 120); });
+  ['pointerup', 'pointerleave'].forEach(ev => b.addEventListener(ev, () => clearInterval(jogTimer)));
+});
+
+// ---------- servo table
+$('servos').innerHTML = cfg.joints.map(j =>
+  `<tr><td>${j.name}</td><td>${j.id}</td><td>${j.model}</td><td>–</td><td>–</td><td>–</td></tr>`).join('');
+
+// ---------- 3D view (robot frame: Z up)
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+view.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0f1115);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.005, 20);
+camera.up.set(0, 0, 1);
+camera.position.set(0.55, -0.55, 0.45);
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 0, 0.18);
+// left button is reserved for the teleop gizmo; camera uses middle/right/wheel
+controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334, 2.2));
+const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(1, -1, 2); scene.add(sun);
+const grid = new THREE.GridHelper(1, 20, 0x3a4150, 0x22262f); grid.rotation.x = Math.PI / 2; scene.add(grid);
+scene.add(new THREE.AxesHelper(0.1));
+
+function makeArm(opacity) {
+  const g = new THREE.Group();
+  const mat = (c) => new THREE.MeshStandardMaterial({ color: c, transparent: opacity < 1, opacity, depthWrite: opacity === 1 });
+  const links = [], joints = [];
+  for (let i = 0; i < N; i++) {
+    const link = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 16), mat(0x8a93a6));
+    g.add(link); links.push(link);
+    const isXL = cfg.joints[i].model === 'XL320';
+    const jm = new THREE.Mesh(new THREE.CylinderGeometry(isXL ? 0.014 : 0.02, isXL ? 0.014 : 0.02, isXL ? 0.026 : 0.036, 24),
+                              mat(isXL ? 0x3ccf91 : 0x4f8cff));
+    g.add(jm); joints.push(jm);
+  }
+  const toolLink = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 12), mat(0x8a93a6));
+  g.add(toolLink); links.push(toolLink);
+  const tcp = new THREE.AxesHelper(0.06); g.add(tcp);
+  scene.add(g);
+  return { g, links, joints, tcp };
+}
+const real = makeArm(1), ghost = makeArm(0.22);
+ghost.tcp.visible = false;
+
+// ---------- teleop gizmo on the tool tip
+const handle = new THREE.Group();
+const handleBall = new THREE.Mesh(new THREE.SphereGeometry(0.012, 20, 14),
+  new THREE.MeshStandardMaterial({ color: 0xf2b84b, transparent: true, opacity: 0.85 }));
+handle.add(handleBall);
+scene.add(handle);
+const tc = new TransformControls(camera, renderer.domElement);
+tc.attach(handle);
+tc.setSize(0.8);
+tc.setSpace('world');
+scene.add(tc.getHelper());
+let teleDragging = false, teleBusy = false, pendingTele = null, teleSeq = 0;
+tc.addEventListener('dragging-changed', e => {
+  teleDragging = e.value;
+  controls.enabled = !e.value;
+  if (!e.value) setTimeout(() => setReach(true), 400);
+});
+function setReach(ok, exact = true, rotErr = 0) {
+  handleBall.material.color.set(!ok ? 0xff5c5c : exact ? 0xf2b84b : 0x4f8cff);
+  $('tmsg').className = 'msg ' + (ok ? '' : 'bad');
+  $('tmsg').textContent = !ok ? 'Out of reach: the arm stops at the last reachable pose.'
+    : exact ? 'Left-drag the arrows/rings on the tool tip. Middle-drag orbits the camera.'
+    : `Position reached; orientation approximate (off by ${(rotErr * 180 / Math.PI).toFixed(0)}°).`;
+}
+function sendTele(p) { teleBusy = true; send(p); }
+tc.addEventListener('objectChange', () => {
+  handle.updateMatrixWorld();
+  const e = handle.matrixWorld.elements;   // column-major
+  const R = [[e[0], e[4], e[8]], [e[1], e[5], e[9]], [e[2], e[6], e[10]]];
+  const p = { cmd: 'teleop', xyz: [e[12], e[13], e[14]], R, seq: ++teleSeq,
+              orientation: tc.mode === 'rotate' || $('thold').checked };
+  if (teleBusy) pendingTele = p; else sendTele(p);   // never queue more than one
+});
+function setMode(m) {
+  tc.setMode(m);
+  $('tmove').classList.toggle('on', m === 'translate');
+  $('trot').classList.toggle('on', m === 'rotate');
+}
+$('tmove').onclick = () => setMode('translate');
+$('trot').onclick = () => setMode('rotate');
+$('tspace').onclick = () => {
+  tc.setSpace(tc.space === 'world' ? 'local' : 'world');
+  $('tspace').textContent = (tc.space === 'world' ? 'World' : 'Tool') + ' axes (Q)';
+};
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if (e.key === 'w') setMode('translate');
+  if (e.key === 'e') setMode('rotate');
+  if (e.key === 'q') $('tspace').click();
+});
+
+const m4 = a => new THREE.Matrix4().set(...a.flat());
+const yAxis = new THREE.Vector3(0, 1, 0);
+function placeLink(mesh, a, b) {
+  const d = new THREE.Vector3().subVectors(b, a), L = d.length();
+  mesh.visible = L > 1e-4;
+  if (!mesh.visible) return;
+  mesh.position.copy(a).addScaledVector(d, 0.5);
+  mesh.scale.set(1, L, 1);
+  mesh.quaternion.setFromUnitVectors(yAxis, d.normalize());
+}
+function poseArm(arm, frames) {
+  let prev = new THREE.Vector3(0, 0, 0);
+  frames.forEach((f, i) => {
+    const M = m4(f), p = new THREE.Vector3().setFromMatrixPosition(M);
+    placeLink(arm.links[i], prev, p);
+    if (i < N) {
+      // orient joint cylinder along its rotation axis
+      const ax = new THREE.Vector3(...cfg.joints[i].axis).normalize()
+        .applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(M));
+      arm.joints[i].position.copy(p);
+      arm.joints[i].quaternion.setFromUnitVectors(yAxis, ax);
+    } else {
+      arm.tcp.position.copy(p);
+      arm.tcp.quaternion.setFromRotationMatrix(M);
+    }
+    prev = p;
+  });
+}
+// Frame the whole arm (all joint origins + tool, plus the base) once the first state arrives
+let framed = false;
+function fitCamera(frames) {
+  resize();   // make sure the aspect ratio reflects the current layout
+  const box = new THREE.Box3().expandByPoint(new THREE.Vector3(0, 0, 0));
+  frames.forEach(f => box.expandByPoint(new THREE.Vector3(f[0][3], f[1][3], f[2][3])));
+  const c = box.getCenter(new THREE.Vector3()), r = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 0.1);
+  const fov = camera.fov * D, fitV = r / Math.sin(fov / 2), fitH = r / Math.sin(Math.atan(Math.tan(fov / 2) * camera.aspect));
+  const dist = 1.15 * Math.max(fitV, fitH);
+  controls.target.copy(c);
+  camera.position.copy(c).add(new THREE.Vector3(1, -1, 0.75).normalize().multiplyScalar(dist));
+  camera.updateProjectionMatrix();
+  framed = true;
+}
+function resize() {
+  const r = view.getBoundingClientRect();
+  renderer.setSize(r.width, r.height); camera.aspect = r.width / r.height; camera.updateProjectionMatrix();
+}
+new ResizeObserver(resize).observe(view);
+(function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+
+// ---------- state -> UI
+function render() {
+  const s = state;
+  const c = $('conn');
+  if (s.demo) { c.className = 'pill warn'; c.textContent = 'digital twin demo (no robot)'; }
+  else if (s.error) { c.className = 'pill bad'; c.textContent = 'bus error'; }
+  else { c.className = 'pill ' + (s.sim ? 'warn' : 'ok'); c.textContent = s.sim ? 'simulation' : 'robot connected'; }
+  $('buserr').textContent = s.error || '';
+  const t = $('torque'); t.textContent = s.torque ? 'Disable torque' : 'Enable torque'; t.classList.toggle('on', s.torque);
+  $('torquehint').style.display = s.torque ? 'none' : '';
+  document.querySelectorAll('#joints input, [data-jog], #go, #home, #zero')
+    .forEach(el => el.disabled = !s.torque);
+
+  s.q.forEach((q, i) => {
+    meas[i].textContent = (q / D).toFixed(1) + '°';
+    if (dragging !== i) sliders[i].value = (s.q_target[i] / D).toFixed(1);
+  });
+  poseArm(real, s.frames);
+  if (!framed && view.clientWidth > 0) fitCamera(s.frames);
+  poseArm(ghost, s.target_frames);
+  // gizmo follows the commanded tool pose unless the user is dragging it
+  if (!teleDragging) {
+    const M = m4(s.target_frames[s.target_frames.length - 1]);
+    handle.position.setFromMatrixPosition(M);
+    handle.quaternion.setFromRotationMatrix(M);
+  }
+  tc.enabled = s.torque;
+  tc.getHelper().visible = s.torque;
+
+  const [x, y, z] = s.tcp.xyz.map(v => (v * 1000).toFixed(1));
+  const [r, p, w] = s.tcp.rpy.map(v => (v / D).toFixed(1));
+  $('tcp').innerHTML = `TCP  x ${x}  y ${y}  z ${z} mm<br>     r ${r}  p ${p}  y ${w} °`;
+
+  const rows = $('servos').rows;
+  s.status.forEach((st, i) => {
+    const cells = rows[i].cells;
+    if (st.error) { cells[3].textContent = cells[4].textContent = '–'; cells[5].textContent = '!'; return; }
+    cells[3].textContent = st.temp; cells[4].textContent = st.volt.toFixed(1);
+    cells[5].textContent = st.hw_error ? '0x' + st.hw_error.toString(16) : 'ok';
+  });
+}
+</script>
+</body>
+</html>

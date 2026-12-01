@@ -89,6 +89,8 @@ a:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid var(-
 .demo-controls button{background:var(--panel);color:var(--fg);border:1px solid var(--line);padding:12px 16px;border-radius:6px;font:inherit;font-size:13px;cursor:pointer;min-height:44px}
 .demo-controls button:hover{border-color:var(--acc)}
 .demo svg{width:100%;height:auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;display:block}
+.twin-frame{width:100%;height:min(820px,85vh);border:1px solid var(--line);border-radius:10px;background:var(--panel);display:block;margin:16px 0 8px}
+@media(max-width:640px){.twin-frame{height:900px}}
 .demo-status{min-height:50px;color:var(--acc2)!important;font-size:13px}
 .gauge{height:16px;border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:18px}
 .gauge div{height:100%;background:var(--acc);transition:width .2s}
