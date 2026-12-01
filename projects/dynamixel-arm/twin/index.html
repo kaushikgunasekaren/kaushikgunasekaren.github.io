@@ -71,7 +71,7 @@
     #camhelp { left: 12px; }
   }
 </style>
-<script src="demo-config.js?v=f307f7ed97"></script>
+<script src="demo-config.js?v=dbea87c4b9"></script>
 <script type="importmap">{ "imports": { "three": "./static/vendor/three.module.js" } }</script>
 </head>
 <body>
@@ -96,7 +96,9 @@
       <h2>Motion</h2>
       <div class="row" style="margin-top:0">
         <button id="home">Home</button>
-        <button id="zero">Zero</button>
+        <button id="zero" title="CAD pose">Zero</button>
+        <button id="gopen">Open gripper</button>
+        <button id="gclose">Close gripper</button>
         <button id="stop">Stop</button>
         <label style="flex:1; display:flex; gap:6px; align-items:center">Speed
           <input id="speed" type="range" min="5" max="100" value="50"></label>
@@ -170,39 +172,53 @@
 </main>
 
 <script type="module">
+// =============================================================================================
+// Robot GUI. Two modes, same code:
+//   * normal: talks to server.py over a WebSocket (real robot or --sim)
+//   * demo:   the page defines window.ARM_DEMO (see export_demo.py) and static/sim.js runs the
+//             robot model in the browser instead (used for the website's digital twin)
+// Messages: the GUI sends {cmd: ...} objects; it receives a 'state' message every 50 ms plus
+// replies ('ik', 'teleop', 'error'). Angles are radians on the wire, degrees in the UI.
+// =============================================================================================
 import * as THREE from 'three';
 import { OrbitControls } from './static/vendor/OrbitControls.js';
 import { TransformControls } from './static/vendor/TransformControls.js';
+import { STLLoader } from './static/vendor/STLLoader.js';
 
-const D = Math.PI / 180;
-const $ = id => document.getElementById(id);
+const D = Math.PI / 180;                       // degrees -> radians factor
+const $ = id => document.getElementById(id);   // tiny helper: element by id
 // Demo mode: a page that defines window.ARM_DEMO runs the in-browser digital twin
 // (static/sim.js) instead of talking to server.py. Nothing controls a robot.
 const DEMO = window.ARM_DEMO || null;
-const sim = DEMO ? await import('./static/sim.js?v=8e37fa0623') : null;
+const sim = DEMO ? await import('./static/sim.js?v=2508805bd2') : null;
+// joint names/limits/IDs and the mesh layout, from the server (or the embedded demo config)
 const cfg = DEMO || await (await fetch('api/config')).json();
 if (DEMO) {
+  // no hardware in the demo: hide the torque / E-STOP buttons and the servo status table
   ['torque', 'estop'].forEach(id => $(id).style.display = 'none');
   $('servos').closest('section').style.display = 'none';
 }
-const N = cfg.joints.length;
-let state = null, dragging = -1;
+const N = cfg.joints.length;                   // number of servos (arm joints + gripper)
+let state = null, dragging = -1;               // latest state message; slider being dragged
 
 // ---------- websocket
 let ws;
+// LAN access code, remembered in this browser (storage can be blocked, hence the try/catch)
 const getCode = () => { try { return localStorage.getItem('armcode') || ''; } catch { return ''; } };
 function connect() {
   ws = DEMO ? new sim.SimSocket(DEMO)
             : new WebSocket(`ws://${location.host}/ws?code=${encodeURIComponent(getCode())}`);
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
-    if (m.type === 'state') { state = m; render(); }
+    if (m.type === 'state') { state = m; render(); }          // 20 Hz: redraw everything
     else if (m.type === 'ik') {
+      // reply to a typed Cartesian target or a jog
       const el = $('ikmsg');
       el.className = 'msg ' + (m.ok ? 'ok' : 'bad');
       el.textContent = m.ok ? `IK solved (${m.info.attempts} attempt${m.info.attempts > 1 ? 's' : ''})`
                             : `Unreachable — closest error ${(m.info.err * 1000).toFixed(1)} (mm-equiv.)`;
     } else if (m.type === 'teleop') {
+      // reply to a gizmo drag: colour the gizmo, then send the newest queued drag (if any)
       teleBusy = false;
       setReach(m.ok, m.exact, m.rot_err);
       if (pendingTele) { const p = pendingTele; pendingTele = null; sendTele(p); }
@@ -217,18 +233,22 @@ function connect() {
       $('codeerr').textContent = getCode() ? 'Wrong code, try again.' : '';
       return;
     }
+    // anything else (server restarted, WiFi blip): keep retrying every second
     $('conn').textContent = 'disconnected'; setTimeout(connect, 1000);
   };
+// access-code form: save the code and reconnect with it
 $('codeform').onsubmit = e => {
   e.preventDefault();
   try { localStorage.setItem('armcode', $('codein').value.trim()); } catch {}
   connect();
 };
 }
+// send a command if the connection is open (silently dropped otherwise)
 const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
 connect();
 
 // ---------- joint sliders
+// One row per servo: name, slider (shows the TARGET), measured angle on the right.
 const jointsEl = $('joints');
 cfg.joints.forEach((j, i) => {
   const row = document.createElement('div');
@@ -237,9 +257,11 @@ cfg.joints.forEach((j, i) => {
     <input type="range" min="${(j.limits[0] / D).toFixed(1)}" max="${(j.limits[1] / D).toFixed(1)}" step="0.5">
     <div class="meas">–</div>`;
   const s = row.querySelector('input');
+  // while the user holds a slider, incoming state must not move it under their finger
   s.addEventListener('pointerdown', () => dragging = i);
   s.addEventListener('pointerup', () => dragging = -1);
   s.addEventListener('input', () => {
+    // send the whole target vector with just this joint changed
     const q = state.q_target.slice(); q[i] = s.value * D; send({ cmd: 'joints', q });
   });
   jointsEl.appendChild(row);
@@ -251,15 +273,20 @@ const meas = [...jointsEl.querySelectorAll('.meas')];
 $('torque').onclick = () => send({ cmd: 'torque', on: !state?.torque });
 $('estop').onclick = () => send({ cmd: 'estop' });
 $('home').onclick = () => send({ cmd: 'home' });
-$('zero').onclick = () => send({ cmd: 'joints', q: Array(N).fill(0) });
+$('zero').onclick = () => send({ cmd: 'joints', q: Array(N).fill(0) });   // 0 = the CAD pose
+$('gopen').onclick = () => send({ cmd: 'gripper', action: 'open' });
+$('gclose').onclick = () => send({ cmd: 'gripper', action: 'close' });
 $('stop').onclick = () => send({ cmd: 'stop' });
 $('speed').oninput = e => { $('speedv').textContent = e.target.value + '%'; send({ cmd: 'speed', value: e.target.value / 100 }); };
+// space bar = E-STOP (except while typing in a text field)
 document.addEventListener('keydown', e => {
   if (e.code === 'Space' && e.target.tagName !== 'INPUT') { e.preventDefault(); send({ cmd: 'estop' }); }
 });
 
+// ---------- Cartesian target (mm and degrees in the UI, metres and radians on the wire)
 const poseInputs = ['px', 'py', 'pz', 'rr', 'rp', 'ry'].map($);
 $('fill').onclick = () => {
+  // copy the current tool pose into the six fields
   if (!state) return;
   state.tcp.xyz.forEach((v, i) => poseInputs[i].value = (v * 1000).toFixed(1));
   state.tcp.rpy.forEach((v, i) => poseInputs[3 + i].value = (v / D).toFixed(1));
@@ -274,6 +301,7 @@ $('go').onclick = () => {
 // jog with hold-to-repeat
 let jogTimer = null;
 function jogOnce(code) {
+  // code is e.g. 'x+' or 'ry-': axis letter, optional r(otation) prefix, sign
   const mm = $('stepmm').value / 1000, dg = $('stepdeg').value * D;
   const sign = code.endsWith('+') ? 1 : -1, ax = { x: 0, y: 1, z: 2 }[code.at(-2)];
   const dxyz = [0, 0, 0], drpy = [0, 0, 0];
@@ -281,15 +309,18 @@ function jogOnce(code) {
   send({ cmd: 'jog', dxyz, drpy, orientation: $('orient').checked });
 }
 document.querySelectorAll('[data-jog]').forEach(b => {
+  // one step on press, then repeat every 120 ms until released
   b.addEventListener('pointerdown', () => { jogOnce(b.dataset.jog); jogTimer = setInterval(() => jogOnce(b.dataset.jog), 120); });
   ['pointerup', 'pointerleave'].forEach(ev => b.addEventListener(ev, () => clearInterval(jogTimer)));
 });
 
-// ---------- servo table
+// ---------- servo table (temperature / voltage / error, filled in by render())
 $('servos').innerHTML = cfg.joints.map(j =>
   `<tr><td>${j.name}</td><td>${j.id}</td><td>${j.model}</td><td>–</td><td>–</td><td>–</td></tr>`).join('');
 
 // ---------- 3D view (robot frame: Z up)
+// The scene uses the robot's own coordinates (metres, Z up), so FK transforms from the
+// server can be applied to objects directly with no conversion.
 const view = $('view');
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(devicePixelRatio);
@@ -297,7 +328,7 @@ view.prepend(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0f1115);
 const camera = new THREE.PerspectiveCamera(45, 1, 0.005, 20);
-camera.up.set(0, 0, 1);
+camera.up.set(0, 0, 1);                        // Z up, like the robot
 camera.position.set(0.55, -0.55, 0.45);
 const controls = new OrbitControls(camera, renderer.domElement);
 controls.target.set(0, 0, 0.18);
@@ -305,31 +336,49 @@ controls.target.set(0, 0, 0.18);
 controls.mouseButtons = { LEFT: null, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.PAN };
 scene.add(new THREE.HemisphereLight(0xffffff, 0x334, 2.2));
 const sun = new THREE.DirectionalLight(0xffffff, 1.5); sun.position.set(1, -1, 2); scene.add(sun);
+// 1 m floor grid with 5 cm squares (GridHelper is drawn in XZ, so tilt it into XY)
 const grid = new THREE.GridHelper(1, 20, 0x3a4150, 0x22262f); grid.rotation.x = Math.PI / 2; scene.add(grid);
-scene.add(new THREE.AxesHelper(0.1));
+scene.add(new THREE.AxesHelper(0.1));          // base frame axes: X red, Y green, Z blue
 
+// Link geometry comes from the CAD (static/meshes/<link>_parts.stl and _servos.stl, exported from
+// ARM.step in each joint's frame). Each link group is placed at its joint frame from FK.
+const stlLoader = new STLLoader();
+const geomCache = {};                          // each STL is downloaded once, shared by both arms
+function loadGeom(name) {
+  // resolves to the geometry, or null if the file doesn't exist (e.g. a link with no servo)
+  return geomCache[name] ??= new Promise(res =>
+    stlLoader.load(`static/meshes/${name}.stl`, g => { g.computeVertexNormals(); res(g); }, undefined, () => res(null)));
+}
+// Build one arm: opacity 1 = the measured (real) arm, < 1 = the transparent target copy
 function makeArm(opacity) {
   const g = new THREE.Group();
-  const mat = (c) => new THREE.MeshStandardMaterial({ color: c, transparent: opacity < 1, opacity, depthWrite: opacity === 1 });
-  const links = [], joints = [];
-  for (let i = 0; i < N; i++) {
-    const link = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 1, 16), mat(0x8a93a6));
-    g.add(link); links.push(link);
-    const isXL = cfg.joints[i].model === 'XL320';
-    const jm = new THREE.Mesh(new THREE.CylinderGeometry(isXL ? 0.014 : 0.02, isXL ? 0.014 : 0.02, isXL ? 0.026 : 0.036, 24),
-                              mat(isXL ? 0x3ccf91 : 0x4f8cff));
-    g.add(jm); joints.push(jm);
-  }
-  const toolLink = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 12), mat(0x8a93a6));
-  g.add(toolLink); links.push(toolLink);
-  const tcp = new THREE.AxesHelper(0.06); g.add(tcp);
+  const ghostMat = opacity < 1 && new THREE.MeshStandardMaterial(
+    { color: 0x8fb4ff, transparent: true, opacity, depthWrite: false });
+  const mats = {
+    parts: ghostMat || new THREE.MeshStandardMaterial({ color: 0xc4cad4, roughness: 0.7, metalness: 0.05 }),
+    servos: ghostMat || new THREE.MeshStandardMaterial({ color: 0x2b2f36, roughness: 0.5, metalness: 0.2 }),
+  };
+  // a group per link; its matrix is set directly from FK each frame (no auto-update)
+  const group = name => {
+    const grp = new THREE.Group(); grp.matrixAutoUpdate = false; g.add(grp);
+    for (const kind of ['parts', 'servos'])
+      loadGeom(`${name}_${kind}`).then(geo => geo && grp.add(new THREE.Mesh(geo, mats[kind])));
+    return grp;
+  };
+  const M = cfg.meshes;
+  const base = group(M.base);                  // fixed: stays at the identity transform
+  const links = M.links.map(group);
+  const finger = group(M.gripper.mesh);
+  const tcp = new THREE.AxesHelper(0.05); g.add(tcp);   // tool frame axes
   scene.add(g);
-  return { g, links, joints, tcp };
+  return { g, base, links, finger, tcp };
 }
 const real = makeArm(1), ghost = makeArm(0.22);
 ghost.tcp.visible = false;
 
 // ---------- teleop gizmo on the tool tip
+// A ball with three.js TransformControls (arrows to move, rings to rotate). Dragging it sends
+// 'teleop' messages; the server solves IK and the arm follows.
 const handle = new THREE.Group();
 const handleBall = new THREE.Mesh(new THREE.SphereGeometry(0.012, 20, 14),
   new THREE.MeshStandardMaterial({ color: 0xf2b84b, transparent: true, opacity: 0.85 }));
@@ -340,12 +389,15 @@ tc.attach(handle);
 tc.setSize(0.8);
 tc.setSpace('world');
 scene.add(tc.getHelper());
+// teleBusy: a teleop request is in flight; pendingTele: the newest drag waiting to be sent.
+// Only one request is ever outstanding, so a slow IK solve never builds up a backlog.
 let teleDragging = false, teleBusy = false, pendingTele = null, teleSeq = 0;
 tc.addEventListener('dragging-changed', e => {
   teleDragging = e.value;
-  controls.enabled = !e.value;
+  controls.enabled = !e.value;                 // don't orbit the camera while dragging the gizmo
   if (!e.value) setTimeout(() => setReach(true), 400);
 });
+// gizmo colour + message: yellow = exact pose, blue = position only (orientation approximate), red = unreachable
 function setReach(ok, exact = true, rotErr = 0) {
   handleBall.material.color.set(!ok ? 0xff5c5c : exact ? 0xf2b84b : 0x4f8cff);
   $('tmsg').className = 'msg ' + (ok ? '' : 'bad');
@@ -357,7 +409,7 @@ function sendTele(p) { teleBusy = true; send(p); }
 tc.addEventListener('objectChange', () => {
   handle.updateMatrixWorld();
   const e = handle.matrixWorld.elements;   // column-major
-  const R = [[e[0], e[4], e[8]], [e[1], e[5], e[9]], [e[2], e[6], e[10]]];
+  const R = [[e[0], e[4], e[8]], [e[1], e[5], e[9]], [e[2], e[6], e[10]]];   // -> row-major 3x3
   const p = { cmd: 'teleop', xyz: [e[12], e[13], e[14]], R, seq: ++teleSeq,
               orientation: tc.mode === 'rotate' || $('thold').checked };
   if (teleBusy) pendingTele = p; else sendTele(p);   // never queue more than one
@@ -370,9 +422,11 @@ function setMode(m) {
 $('tmove').onclick = () => setMode('translate');
 $('trot').onclick = () => setMode('rotate');
 $('tspace').onclick = () => {
+  // world axes vs the tool's own axes for the gizmo arrows/rings
   tc.setSpace(tc.space === 'world' ? 'local' : 'world');
   $('tspace').textContent = (tc.space === 'world' ? 'World' : 'Tool') + ' axes (Q)';
 };
+// keyboard shortcuts W/E/Q (ignored while typing)
 document.addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
   if (e.key === 'w') setMode('translate');
@@ -380,33 +434,21 @@ document.addEventListener('keydown', e => {
   if (e.key === 'q') $('tspace').click();
 });
 
+// FK frames arrive as row-major 4x4 nested arrays; Matrix4.set() takes row-major arguments
 const m4 = a => new THREE.Matrix4().set(...a.flat());
-const yAxis = new THREE.Vector3(0, 1, 0);
-function placeLink(mesh, a, b) {
-  const d = new THREE.Vector3().subVectors(b, a), L = d.length();
-  mesh.visible = L > 1e-4;
-  if (!mesh.visible) return;
-  mesh.position.copy(a).addScaledVector(d, 0.5);
-  mesh.scale.set(1, L, 1);
-  mesh.quaternion.setFromUnitVectors(yAxis, d.normalize());
-}
-function poseArm(arm, frames) {
-  let prev = new THREE.Vector3(0, 0, 0);
-  frames.forEach((f, i) => {
-    const M = m4(f), p = new THREE.Vector3().setFromMatrixPosition(M);
-    placeLink(arm.links[i], prev, p);
-    if (i < N) {
-      // orient joint cylinder along its rotation axis
-      const ax = new THREE.Vector3(...cfg.joints[i].axis).normalize()
-        .applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(M));
-      arm.joints[i].position.copy(p);
-      arm.joints[i].quaternion.setFromUnitVectors(yAxis, ax);
-    } else {
-      arm.tcp.position.copy(p);
-      arm.tcp.quaternion.setFromRotationMatrix(M);
-    }
-    prev = p;
-  });
+const NA = cfg.n_arm;   // joints in the kinematic chain; the servo after them is the gripper
+const gripperOrigin = new THREE.Matrix4().makeTranslation(...cfg.meshes.gripper.origin_xyz);
+const gripperAxis = new THREE.Vector3(...cfg.meshes.gripper.axis).normalize();
+// Place every link of one arm from a list of FK frames (+ the gripper angle)
+function poseArm(arm, frames, qGrip) {
+  // frames[i] (i < NA) is joint i+1's frame = the frame its link mesh was exported in
+  for (let i = 0; i < NA; i++) arm.links[i].matrix.copy(m4(frames[i]));
+  // finger = hand frame * fixed offset to the gripper hinge * rotation by the gripper angle
+  arm.finger.matrix.copy(m4(frames[NA - 1])).multiply(gripperOrigin)
+    .multiply(new THREE.Matrix4().makeRotationAxis(gripperAxis, qGrip ?? 0));
+  const T = m4(frames[NA]);                    // the last frame is the tool centre point
+  arm.tcp.position.setFromMatrixPosition(T);
+  arm.tcp.quaternion.setFromRotationMatrix(T);
 }
 // Frame the whole arm (all joint origins + tool, plus the base) once the first state arrives
 let framed = false;
@@ -414,6 +456,7 @@ function fitCamera(frames) {
   resize();   // make sure the aspect ratio reflects the current layout
   const box = new THREE.Box3().expandByPoint(new THREE.Vector3(0, 0, 0));
   frames.forEach(f => box.expandByPoint(new THREE.Vector3(f[0][3], f[1][3], f[2][3])));
+  // distance at which a sphere of radius r around the arm fits both vertically and horizontally
   const c = box.getCenter(new THREE.Vector3()), r = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 0.1);
   const fov = camera.fov * D, fitV = r / Math.sin(fov / 2), fitH = r / Math.sin(Math.atan(Math.tan(fov / 2) * camera.aspect));
   const dist = 1.15 * Math.max(fitV, fitH);
@@ -427,9 +470,12 @@ function resize() {
   renderer.setSize(r.width, r.height); camera.aspect = r.width / r.height; camera.updateProjectionMatrix();
 }
 new ResizeObserver(resize).observe(view);
+// render continuously (smooth camera motion); robot poses only change when state arrives
 (function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
 
 // ---------- state -> UI
+// Called for every 'state' message: update the status pill, buttons, sliders, 3D arms,
+// gizmo, tool pose readout and servo table.
 function render() {
   const s = state;
   const c = $('conn');
@@ -438,17 +484,18 @@ function render() {
   else { c.className = 'pill ' + (s.sim ? 'warn' : 'ok'); c.textContent = s.sim ? 'simulation' : 'robot connected'; }
   $('buserr').textContent = s.error || '';
   const t = $('torque'); t.textContent = s.torque ? 'Disable torque' : 'Enable torque'; t.classList.toggle('on', s.torque);
+  // with torque off the servos ignore commands, so grey out everything that moves the arm
   $('torquehint').style.display = s.torque ? 'none' : '';
-  document.querySelectorAll('#joints input, [data-jog], #go, #home, #zero')
+  document.querySelectorAll('#joints input, [data-jog], #go, #home, #zero, #gopen, #gclose')
     .forEach(el => el.disabled = !s.torque);
 
   s.q.forEach((q, i) => {
-    meas[i].textContent = (q / D).toFixed(1) + '°';
-    if (dragging !== i) sliders[i].value = (s.q_target[i] / D).toFixed(1);
+    meas[i].textContent = (q / D).toFixed(1) + '°';                       // measured angle
+    if (dragging !== i) sliders[i].value = (s.q_target[i] / D).toFixed(1); // target on the slider
   });
-  poseArm(real, s.frames);
+  poseArm(real, s.frames, s.q[NA]);
   if (!framed && view.clientWidth > 0) fitCamera(s.frames);
-  poseArm(ghost, s.target_frames);
+  poseArm(ghost, s.target_frames, s.q_target[NA]);
   // gizmo follows the commanded tool pose unless the user is dragging it
   if (!teleDragging) {
     const M = m4(s.target_frames[s.target_frames.length - 1]);
@@ -458,10 +505,12 @@ function render() {
   tc.enabled = s.torque;
   tc.getHelper().visible = s.torque;
 
+  // tool pose readout (bottom-left of the 3D view)
   const [x, y, z] = s.tcp.xyz.map(v => (v * 1000).toFixed(1));
   const [r, p, w] = s.tcp.rpy.map(v => (v / D).toFixed(1));
   $('tcp').innerHTML = `TCP  x ${x}  y ${y}  z ${z} mm<br>     r ${r}  p ${p}  y ${w} °`;
 
+  // servo diagnostics (only sent by the real/sim server, empty in the demo)
   const rows = $('servos').rows;
   s.status.forEach((st, i) => {
     const cells = rows[i].cells;

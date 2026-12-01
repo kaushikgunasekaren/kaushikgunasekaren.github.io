@@ -66,7 +66,7 @@ window.PORTFOLIO_PROJECTS=[
       "three.js"
     ],
     "pts": [
-      "Building browser-based control for a six-servo robot arm (4 Dynamixel XM430-W350 and 2 XL-320) on a ROBOTIS OpenRB-150: drag the end effector in a 3D view and the arm follows.",
+      "Building browser-based control for a robot arm with five joints and a gripper (3 Dynamixel XM430-W350 and 3 XL-320) on a ROBOTIS OpenRB-150: drag the end effector in a 3D view and the arm follows.",
       "Wrote the forward and inverse kinematics, a mixed-servo bus driver, a 50 Hz speed-limited control loop, and a web GUI that also works from a phone on the same WiFi."
     ],
     "link": "https://github.com/kaushikgunasekaren/dynamixel-arm-teleop",
@@ -96,7 +96,7 @@ window.PORTFOLIO_PROJECTS=[
       {
         "heading": "Status",
         "paragraphs": [
-          "On a bench with the servos unmounted, a 10° command moved three of the XM430s within 0.1° and the XL-320s within about one encoder step; the fourth XM430 read 8.4°, most likely because it was still moving when sampled. Five E-STOP cycles in a row were clean. Teleop was verified in simulation. The arm geometry still uses placeholder dimensions; next are the real CAD dimensions, zero calibration after assembly, and tests on the assembled arm."
+          "On a bench with the servos unmounted, a 10° command moved three of the XM430s within 0.1° and the XL-320s within about one encoder step; the fourth XM430 read 8.4°, most likely because it was still moving when sampled. Five E-STOP cycles in a row were clean. Teleop was verified in simulation. The robot model now comes from the arm's CAD: I read the joint axes, tool point and link meshes out of the STEP file, and at zero the model reproduces every joint position exactly. Next are zero calibration after assembly, real joint limits, and tests on the assembled arm."
         ]
       }
     ]
