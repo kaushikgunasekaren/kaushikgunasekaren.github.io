@@ -57,17 +57,20 @@ window.PORTFOLIO_PROJECTS=[
     "demo": "arm-twin",
     "short": "Dynamixel Arm",
     "name": "Teleoperated Dynamixel Robot Arm",
-    "when": "RAS 455 final project, ASU, Nov 2026 - in progress",
+    "when": "RAS 455 final project, ASU, Nov - Dec 2026 - in progress",
     "tags": [
       "inverse kinematics",
       "Dynamixel",
       "Python",
       "teleoperation",
+      "Isaac Lab",
+      "reinforcement learning",
       "three.js"
     ],
     "pts": [
       "Building browser-based control for a robot arm with five joints and a gripper (3 Dynamixel XM430-W350 and 3 XL-320) on a ROBOTIS OpenRB-150: drag the end effector in a 3D view and the arm follows.",
-      "Wrote the forward and inverse kinematics, a mixed-servo bus driver, a 50 Hz speed-limited control loop, and a web GUI that also works from a phone on the same WiFi."
+      "Wrote the forward and inverse kinematics, a mixed-servo bus driver, a 50 Hz speed-limited control loop, and a web GUI that also works from a phone on the same WiFi.",
+      "Built the robot model from the CAD and used the same model in NVIDIA Isaac Sim, where I trained a reach-and-hold policy with PPO in Isaac Lab and ran it through the robot's own control server."
     ],
     "link": "https://github.com/kaushikgunasekaren/dynamixel-arm-teleop",
     "sections": [
@@ -94,9 +97,32 @@ window.PORTFOLIO_PROJECTS=[
         ]
       },
       {
+        "heading": "From CAD to model",
+        "paragraphs": [
+          "Everything the software knows about the arm's shape comes from the team's Fusion 360 STEP export, so the GUI, the website twin, the simulator and the real robot all share one model."
+        ],
+        "bullets": [
+          "I read the STEP file with OpenCascade: named servo components gave each joint's position, and each servo's output-horn cylinder gave its rotation axis and positive direction. The base yaw servo turned out to be mounted upside down, with its horn bolted to the base.",
+          "Checking which part touches each horn and housing split the assembly into links, which I exported as one mesh per link in that joint's frame. The kinematic zero is the CAD pose, and forward kinematics at zero reproduces every joint position and the fingertip point exactly.",
+          "A script turns the same data into a URDF with datasheet torque and speed limits and estimated masses, which Isaac Lab converts into the simulated robot."
+        ]
+      },
+      {
+        "heading": "Simulation and learning",
+        "paragraphs": [
+          "In Isaac Sim the simulated arm tracks joint targets within 0.6° and its tool point matches my kinematics code exactly. Getting there meant fixing settings that silently didn't apply, adding gearbox inertia (armature) so the solver converged, and pinning the base in a way that works when the arm is cloned 1,024 times for training.",
+          "The first reach policy reached every target but had learned to touch it and drift away, because the standard task ends the episode on success. Training on full episodes with fine-grained distance rewards fixed that: in about 9 minutes on a laptop GPU, the policy learned to reach and hold, with a mean distance of about 9 mm over whole episodes including each approach."
+        ],
+        "bullets": [
+          "A small bridge rebuilds the exact observation the policy saw in training from the control server's state and sends its joint targets at 30 Hz, so the GUI's joint limits, speed cap and E-STOP still apply.",
+          "Run that way against the server's own simulator, whose dynamics differ from Isaac's, the policy held central targets at a median of 4-6 mm."
+        ]
+      },
+      {
         "heading": "Status",
         "paragraphs": [
-          "On a bench with the servos unmounted, a 10° command moved three of the XM430s within 0.1° and the XL-320s within about one encoder step; the fourth XM430 read 8.4°, most likely because it was still moving when sampled. Five E-STOP cycles in a row were clean. Teleop was verified in simulation. The robot model now comes from the arm's CAD: I read the joint axes, tool point and link meshes out of the STEP file, and at zero the model reproduces every joint position exactly. Next are zero calibration after assembly, real joint limits, and tests on the assembled arm."
+          "On a bench with the servos unmounted, a 10° command moved three of the XM430s within 0.1° and the XL-320s within about one encoder step; the fourth XM430 read 8.4°, most likely because it was still moving when sampled. Five E-STOP cycles in a row were clean. Teleoperation and the trained policy have been tested in simulation only so far.",
+          "Next: assemble the arm in its three XM430 + three XL-320 layout, calibrate each joint's zero against the CAD pose, set real joint limits, and run the policy on the hardware. For real2sim, I plan to weigh the printed links and fit the simulated servo gains and armature to logged step responses. The repository includes a step-by-step how-to-use guide."
         ]
       }
     ]
