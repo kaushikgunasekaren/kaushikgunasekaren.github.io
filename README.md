@@ -146,7 +146,7 @@ This is a public repository and website. The resume PDF is public and unchanged 
 
 These are visibly labeled interactive illustrations or scaffolds. They must not be described as validated project performance, real research measurements, licensed robot models, or real-world versus simulation comparisons. The digital-twin module is a concept placeholder, not yet a true 3D viewer. A web-ready publishable model is required to replace it.
 
-To add another module, add a key/title/note/UI definition in `DEMOS`, add its behavior beside the existing modules, and reference its key from `assets/projects.js`. Use visible explanatory captions, accessible native controls, responsive SVGs, and a live status region. Text content is plain text; `innerHTML` is limited to the fixed authored UI definitions, never user data. The animation helper cancels earlier motion on reset and page exit.
+Modules mount just above the previous/next links; set `placement:'top'` in a `DEMOS` entry to show it right under the title and tags instead (used by `arm-twin`). To add another module, add a key/title/note/UI definition in `DEMOS`, add its behavior beside the existing modules, and reference its key from `assets/projects.js`. Use visible explanatory captions, accessible native controls, responsive SVGs, and a live status region. Text content is plain text; `innerHTML` is limited to the fixed authored UI definitions, never user data. The animation helper cancels earlier motion on reset and page exit.
 
 ### Assets and facts needed to personalize these demos
 

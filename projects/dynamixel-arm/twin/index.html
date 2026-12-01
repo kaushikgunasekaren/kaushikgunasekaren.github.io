@@ -71,7 +71,7 @@
     #camhelp { left: 12px; }
   }
 </style>
-<script src="demo-config.js"></script>
+<script src="demo-config.js?v=f307f7ed97"></script>
 <script type="importmap">{ "imports": { "three": "./static/vendor/three.module.js" } }</script>
 </head>
 <body>
@@ -179,7 +179,7 @@ const $ = id => document.getElementById(id);
 // Demo mode: a page that defines window.ARM_DEMO runs the in-browser digital twin
 // (static/sim.js) instead of talking to server.py. Nothing controls a robot.
 const DEMO = window.ARM_DEMO || null;
-const sim = DEMO ? await import('./static/sim.js') : null;
+const sim = DEMO ? await import('./static/sim.js?v=8e37fa0623') : null;
 const cfg = DEMO || await (await fetch('api/config')).json();
 if (DEMO) {
   ['torque', 'estop'].forEach(id => $(id).style.display = 'none');
