@@ -14,6 +14,7 @@ assets/
   resume.js                    Resume text index and keyword search
 projects/
   mit/index.html               MIT Auto-ID Lab
+  dynamixel-arm/index.html     Teleoperated Dynamixel Robot Arm (RAS 455 final)
   isaac-turtlebot/index.html   ROS 2 Mobile Robot in Isaac Sim (RAS 455)
   isaac-ur5e/index.html        UR5e Arm Control in Isaac Sim (RAS 455)
   lanl/index.html              LANL x ASU Devils Invent

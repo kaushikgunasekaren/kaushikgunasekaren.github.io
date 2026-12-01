@@ -53,6 +53,54 @@ window.PORTFOLIO_PROJECTS=[
     ]
   },
   {
+    "id": "dynamixel-arm",
+    "short": "Dynamixel Arm",
+    "name": "Teleoperated Dynamixel Robot Arm",
+    "when": "RAS 455 final project, ASU, Nov 2026 - in progress",
+    "tags": [
+      "inverse kinematics",
+      "Dynamixel",
+      "Python",
+      "teleoperation",
+      "three.js"
+    ],
+    "pts": [
+      "Building browser-based control for a six-servo robot arm (4 Dynamixel XM430-W350 and 2 XL-320) on a ROBOTIS OpenRB-150: drag the end effector in a 3D view and the arm follows.",
+      "Wrote the forward and inverse kinematics, a mixed-servo bus driver, a 50 Hz speed-limited control loop, and a web GUI that also works from a phone on the same WiFi."
+    ],
+    "link": "https://github.com/kaushikgunasekaren/dynamixel-arm-teleop",
+    "sections": [
+      {
+        "heading": "How it works",
+        "paragraphs": [
+          "A Python server owns the servo bus and runs the kinematics; the browser only sends targets. The OpenRB-150 runs a USB pass-through sketch, so the laptop talks to the servos directly."
+        ],
+        "bullets": [
+          "Teleoperation: a gizmo on the tool tip can be dragged to move or rotate it. Each update runs damped least squares inverse kinematics, seeded from the current target so the arm stays on the same solution branch.",
+          "Graceful IK: when the exact pose is out of reach, as it often is for a 5-DOF arm, a soft-orientation solver still puts the tool tip where it was dragged and keeps the orientation as close as it can. The gizmo turns blue in that case and red when the position itself is unreachable.",
+          "Safety: an E-STOP that skips the position read and retries, joint limits and server-side speed limits, and a check that refuses to enable torque while any joint is outside its configured limits.",
+          "Wireless access: a LAN mode serves the GUI to other devices on the network, protected by a six-digit access code."
+        ]
+      },
+      {
+        "heading": "Hardware bring-up",
+        "paragraphs": [
+          "Several of the servos had been configured by earlier users, so I scanned each one, set IDs 1-6, moved them all to a 1 Mbps bus, and reset a leftover position limit. The XL-320s are rated for 7.4 V while the board passes 12 V to every port, so they take data from the board and power from a separate buck converter."
+        ],
+        "bullets": [
+          "The board would not show up over USB at all until it had 12 V on its power input, and then every command hung. It turned out to be running a leftover test sketch that never read its serial port, so I flashed the ROBOTIS pass-through sketch with arduino-cli.",
+          "Torque-off sometimes failed with a read error. The XL-320s were answering goal-position writes that the code didn't wait for, and those stray replies corrupted the next read. Switching to sync writes, which servos never answer, fixed it."
+        ]
+      },
+      {
+        "heading": "Status",
+        "paragraphs": [
+          "On a bench with the servos unmounted, a 10° command moved three of the XM430s within 0.1° and the XL-320s within about one encoder step; the fourth XM430 read 8.4°, most likely because it was still moving when sampled. Five E-STOP cycles in a row were clean. Teleop was verified in simulation. The arm geometry still uses placeholder dimensions; next are the real CAD dimensions, zero calibration after assembly, and tests on the assembled arm."
+        ]
+      }
+    ]
+  },
+  {
     "id": "isaac-turtlebot",
     "short": "TurtleBot3 ROS 2",
     "name": "ROS 2 Mobile Robot in Isaac Sim",
