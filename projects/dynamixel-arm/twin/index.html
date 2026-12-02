@@ -87,6 +87,7 @@
 <header>
   <h1>6-DOF Arm</h1>
   <span id="conn" class="pill">connecting…</span>
+  <button id="ble" style="display:none" title="Drive the real arm over Bluetooth (XIAO ESP32-S3 bridge)">Connect Bluetooth</button>
   <button id="torque">Enable torque</button>
   <button id="estop" title="Space bar">E-STOP</button>
 </header>
@@ -197,6 +198,8 @@ if (DEMO) {
   // no hardware in the demo: hide the torque / E-STOP buttons and the servo status table
   ['torque', 'estop'].forEach(id => $(id).style.display = 'none');
   $('servos').closest('section').style.display = 'none';
+  // Bluetooth teleoperation (static/ble.js) needs Web Bluetooth and a secure page (https / localhost)
+  if (navigator.bluetooth && window.isSecureContext) $('ble').style.display = '';
 }
 const N = cfg.joints.length;                   // number of servos (arm joints + gripper)
 let state = null, dragging = -1;               // latest state message; slider being dragged
@@ -243,6 +246,32 @@ $('codeform').onsubmit = e => {
   connect();
 };
 }
+// ---------- Bluetooth: turn the twin into a remote control for the real arm (demo page only)
+let bleLink = null;
+$('ble').onclick = async () => {
+  if (bleLink) { bleLink.disconnect(); return; }       // second click = disconnect
+  const b = $('ble');
+  b.disabled = true; b.textContent = 'Connecting…';
+  try {
+    const ble = await import('./static/ble.js?v=dd38e855ea');
+    bleLink = await ble.attach(ws, connected => {
+      if (connected) return;
+      // link lost: start a fresh twin so a reconnect begins from a clean state
+      bleLink = null;
+      ['torque', 'estop'].forEach(id => $(id).style.display = 'none');
+      b.textContent = 'Connect Bluetooth';
+      ws.close(); connect();
+    });
+    ['torque', 'estop'].forEach(id => $(id).style.display = '');   // real hardware now: show them
+    b.textContent = 'Disconnect Bluetooth';
+  } catch (e) {
+    bleLink = null;
+    b.textContent = 'Connect Bluetooth';
+    // the user closing the device picker is not an error worth showing
+    if (e.name !== 'NotFoundError') { $('ikmsg').className = 'msg bad'; $('ikmsg').textContent = 'Bluetooth: ' + e.message; }
+  } finally { b.disabled = false; }
+};
+
 // send a command if the connection is open (silently dropped otherwise)
 const send = o => ws?.readyState === 1 && ws.send(JSON.stringify(o));
 connect();
@@ -479,7 +508,12 @@ new ResizeObserver(resize).observe(view);
 function render() {
   const s = state;
   const c = $('conn');
-  if (s.demo) { c.className = 'pill warn'; c.textContent = 'digital twin demo (no robot)'; }
+  if (s.ble) {
+    // Bluetooth mode: green when connected and healthy, yellow with a problem, red when lost
+    c.className = 'pill ' + (s.ble !== 'connected' ? 'bad' : s.error ? 'warn' : 'ok');
+    c.textContent = s.ble !== 'connected' ? 'Bluetooth lost' : s.error ? 'Bluetooth: ' + s.error : 'robot connected (Bluetooth)';
+  }
+  else if (s.demo) { c.className = 'pill warn'; c.textContent = 'digital twin demo (no robot)'; }
   else if (s.error) { c.className = 'pill bad'; c.textContent = 'bus error'; }
   else { c.className = 'pill ' + (s.sim ? 'warn' : 'ok'); c.textContent = s.sim ? 'simulation' : 'robot connected'; }
   $('buserr').textContent = s.error || '';
