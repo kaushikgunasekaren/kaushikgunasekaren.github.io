@@ -121,8 +121,8 @@ window.PORTFOLIO_PROJECTS=[
       {
         "heading": "Status",
         "paragraphs": [
-          "On a bench with the servos unmounted, a 10° command moved three of the XM430s within 0.1° and the XL-320s within about one encoder step; the fourth XM430 read 8.4°, most likely because it was still moving when sampled. Five E-STOP cycles in a row were clean. Teleoperation and the trained policy have been tested in simulation only so far.",
-          "Next: assemble the arm in its three XM430 + three XL-320 layout, calibrate each joint's zero against the CAD pose, set real joint limits, and run the policy on the hardware. For real2sim, I plan to weigh the printed links and fit the simulated servo gains and armature to logged step responses. The repository includes a step-by-step how-to-use guide."
+          "The arm is assembled and calibrated. Joint zero is the arm pointing straight up, which is easy to set by eye, and each joint's limits were measured on the assembled arm. The elbow bracket stops the elbow at about 70°, so the home pose bends it 65° instead of the CAD's 90° and tilts the wrist to keep the gripper level. Home and GUI control work on the hardware. Bringing the bus up took some debugging: a lengthened cable with two wires swapped held the data line low, and failed XL-320s had to be replaced.",
+          "The reach policy does not transfer yet: it was trained with placeholder joint limits, and with the measured ones most of its target region is out of reach, so it stalls 17-19 cm short. Next: retrain it in Isaac Lab with the real limits and a reachable target region, then run it on the arm. For real2sim, I plan to weigh the printed links and fit the simulated servo gains and armature to logged step responses. The repository includes a step-by-step how-to-use guide."
         ]
       }
     ]

@@ -8,7 +8,7 @@
 // measured joint angles back (`R`), so the GUI's solid arm shows the real robot and the ghost
 // shows the target - the same picture as with the USB server.
 //
-// Text protocol: see firmware/openrb_ble_bridge (angles in degrees, 0 = CAD pose).
+// Text protocol: see firmware/openrb_ble_bridge (angles in degrees, 0 = arm pointing straight up).
 // Web Bluetooth needs a secure page (https:// or http://localhost) and a supporting browser:
 // Chrome/Edge on Android, Windows, macOS, ChromeOS, Linux (with a flag); on iPhone use "Bluefy".
 

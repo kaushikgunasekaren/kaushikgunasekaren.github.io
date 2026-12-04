@@ -71,7 +71,7 @@
     #camhelp { left: 12px; }
   }
 </style>
-<script src="demo-config.js?v=dbea87c4b9"></script>
+<script src="demo-config.js?v=3ba87d1fd7"></script>
 <script type="importmap">{ "imports": { "three": "./static/vendor/three.module.js" } }</script>
 </head>
 <body>
@@ -97,7 +97,7 @@
       <h2>Motion</h2>
       <div class="row" style="margin-top:0">
         <button id="home">Home</button>
-        <button id="zero" title="CAD pose">Zero</button>
+        <button id="zero" title="All joints 0: arm pointing straight up">Zero</button>
         <button id="gopen">Open gripper</button>
         <button id="gclose">Close gripper</button>
         <button id="stop">Stop</button>
@@ -253,7 +253,7 @@ $('ble').onclick = async () => {
   const b = $('ble');
   b.disabled = true; b.textContent = 'Connecting…';
   try {
-    const ble = await import('./static/ble.js?v=dd38e855ea');
+    const ble = await import('./static/ble.js?v=76bdb7442d');
     bleLink = await ble.attach(ws, connected => {
       if (connected) return;
       // link lost: start a fresh twin so a reconnect begins from a clean state
@@ -302,7 +302,7 @@ const meas = [...jointsEl.querySelectorAll('.meas')];
 $('torque').onclick = () => send({ cmd: 'torque', on: !state?.torque });
 $('estop').onclick = () => send({ cmd: 'estop' });
 $('home').onclick = () => send({ cmd: 'home' });
-$('zero').onclick = () => send({ cmd: 'joints', q: Array(N).fill(0) });   // 0 = the CAD pose
+$('zero').onclick = () => send({ cmd: 'joints', q: Array(N).fill(0) });   // 0 = arm pointing straight up
 $('gopen').onclick = () => send({ cmd: 'gripper', action: 'open' });
 $('gclose').onclick = () => send({ cmd: 'gripper', action: 'close' });
 $('stop').onclick = () => send({ cmd: 'stop' });
