@@ -71,7 +71,7 @@
     #camhelp { left: 12px; }
   }
 </style>
-<script src="demo-config.js?v=3ba87d1fd7"></script>
+<script src="demo-config.js?v=2a5bd3cff8"></script>
 <script type="importmap">{ "imports": { "three": "./static/vendor/three.module.js" } }</script>
 </head>
 <body>
@@ -191,7 +191,7 @@ const $ = id => document.getElementById(id);   // tiny helper: element by id
 // Demo mode: a page that defines window.ARM_DEMO runs the in-browser digital twin
 // (static/sim.js) instead of talking to server.py. Nothing controls a robot.
 const DEMO = window.ARM_DEMO || null;
-const sim = DEMO ? await import('./static/sim.js?v=2508805bd2') : null;
+const sim = DEMO ? await import('./static/sim.js?v=0934aa743b') : null;
 // joint names/limits/IDs and the mesh layout, from the server (or the embedded demo config)
 const cfg = DEMO || await (await fetch('api/config')).json();
 if (DEMO) {
@@ -253,7 +253,7 @@ $('ble').onclick = async () => {
   const b = $('ble');
   b.disabled = true; b.textContent = 'Connecting…';
   try {
-    const ble = await import('./static/ble.js?v=76bdb7442d');
+    const ble = await import('./static/ble.js?v=52da506ad0');
     bleLink = await ble.attach(ws, connected => {
       if (connected) return;
       // link lost: start a fresh twin so a reconnect begins from a clean state

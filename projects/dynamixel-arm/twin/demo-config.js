@@ -220,5 +220,6 @@ window.ARM_DEMO = {
    0
   ]
  },
- "max_joint_speed": 1.0471975511965976
+ "max_joint_speed": 1.0471975511965976,
+ "max_joint_accel": 3.141592653589793
 };

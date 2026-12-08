@@ -211,6 +211,29 @@ export class Arm {
 // ------------------------------------------------- server stand-in (same protocol)
 // Behaves like the WebSocket to server.py: the GUI calls send(JSON) and receives
 // onmessage({data: JSON}) events, including a 'state' message every 50 ms.
+// Motion smoothing, a copy of motion.py (tests/test_sim_js.py keeps them in step):
+// one tick of an acceleration-limited trajectory. Each joint speeds up at most amax,
+// cruises at most vmax and brakes early enough to stop exactly on its target.
+export function smoothStep(q, v, target, vmax, amax, dt) {
+  const qn = [], vn = [];
+  for (let i = 0; i < q.length; i++) {
+    const e = target[i] - q[i];
+    const u = amax * dt;   // braking from v = k*u covers dt*u*k(k+1)/2: solve for the fastest k
+    const vBrake = u * (Math.sqrt(1 + 8 * Math.abs(e) / (u * dt)) - 1) / 2;
+    const vWant = Math.sign(e) * Math.min(vmax, vBrake, Math.abs(e) / dt);
+    let vi = v[i] + clamp(vWant - v[i], -amax * dt, amax * dt);
+    let qi = q[i] + vi * dt;
+    if (Math.abs(target[i] - qi) < 1e-4 && Math.abs(vi) <= amax * dt) { qi = target[i]; vi = 0; }
+    qn.push(qi); vn.push(vi);
+  }
+  return [qn, vn];
+}
+
+// Where each joint comes to rest if it brakes as hard as allowed from (q, v) now
+export function stoppingPoint(q, v, amax, dt) {
+  return q.map((x, i) => x + Math.sign(v[i]) * (v[i] * v[i] / (2 * amax) + Math.abs(v[i]) * dt / 2));
+}
+
 export class SimSocket {
   // cfg: the GUI config (cfg.joints = every servo incl. the gripper, cfg.n_arm = IK chain length)
   // plus cfg.kin = {joints, tool_xyz, tool_rpy} with the arm's kinematic description.
@@ -222,19 +245,26 @@ export class SimSocket {
     this.hi = cfg.joints.map(j => j.limits[1]);
     this.q = this.clipAll(cfg.home);        // the twin is always exactly where it was commanded
     this.target = [...this.q];
+    this.v = this.q.map(() => 0);           // joint speeds of the smoothed trajectory
     this.speed = 0.5;                       // same default as the server's speed slider
     this.readyState = 0;                    // WebSocket-style: 0 connecting, 1 open, 3 closed
     this.onmessage = this.onopen = this.onclose = null;
-    const dt = 1 / hz;
-    // the "control loop": move toward the target at the speed-limited rate, like the server
+    const dt = this.dt = 1 / hz;
+    // the "control loop": follow the target along the smoothed trajectory, like the server
     this._loop = setInterval(() => {
-      const step = cfg.max_joint_speed * this.speed * dt;
-      this.q = this.q.map((x, i) => x + clamp(this.target[i] - x, -step, step));
+      const [vmax, amax] = this.limits();
+      [this.q, this.v] = smoothStep(this.q, this.v, this.target, vmax, amax, dt);
+      this.q = this.clipAll(this.q);
     }, 1000 * dt);
     this._pump = setInterval(() => this._emit(this.snapshot()), 50);     // state stream
     setTimeout(() => { this.readyState = 1; this.onopen?.({}); });      // "connect" asynchronously
   }
   clipAll(q) { return q.map((x, i) => clamp(x, this.lo[i], this.hi[i])); }
+  // speed/acceleration limits scaled by the speed slider (same as server.Controller.limits)
+  limits() {
+    const a = this.cfg.max_joint_accel ?? 3 * this.cfg.max_joint_speed;
+    return [this.cfg.max_joint_speed * this.speed, a * this.speed];
+  }
   // q may be the full servo vector or just the arm joints (gripper unchanged)
   setTarget(q) { const t = [...this.target]; q.forEach((x, i) => t[i] = x); this.target = this.clipAll(t); }
   _emit(m) { this.onmessage?.({ data: JSON.stringify(m) }); }
@@ -263,7 +293,7 @@ export class SimSocket {
       case 'speed': this.speed = clamp(+msg.value, 0.05, 1); return;
       case 'joints': set(msg.q); return;
       case 'home': set(this.cfg.home); return;
-      case 'stop': this.target = [...this.q]; return;
+      case 'stop': this.target = this.clipAll(stoppingPoint(this.q, this.v, this.limits()[1], this.dt)); return;
       case 'gripper': {
         // {action: 'open'|'close'} or {value: radians}; only the gripper entry changes
         const g = this.cfg.meshes.gripper;

@@ -112,6 +112,19 @@ export async function attach(sock, onChange = () => {}) {
   const link = new BleLink();
   await link.connect();
 
+  // The bridge starts every connection locked (firmware/esp32_ble_bridge): unlock it with the
+  // PIN. It is remembered for this browser tab only, so a refresh doesn't ask again.
+  const KEY = 'dxl-ble-pin';
+  const pin = (sessionStorage.getItem(KEY) || prompt('Bluetooth PIN for the arm:') || '').trim();
+  if (!pin) { link.disconnect(); throw new Error('no PIN entered'); }
+  const answer = await link.ask('PIN ' + pin);
+  if (answer !== 'OK') {
+    sessionStorage.removeItem(KEY);
+    link.disconnect();
+    throw new Error(`Bluetooth PIN refused (${answer})`);
+  }
+  sessionStorage.setItem(KEY, pin);
+
   let torque = false;        // servo torque as last commanded over Bluetooth
   let qMeas = null;          // measured angles (radians), from the latest R reply
   let error = '';            // shown in the GUI's status pill (refreshed by every position read)
@@ -137,6 +150,7 @@ export async function attach(sock, onChange = () => {}) {
     qMeas = q;
     sock.q = [...q];
     sock.target = [...q];
+    sock.v = q.map(() => 0);          // start the smoothed trajectory at rest
     lastSent = '';
   }
   await syncTwin();
@@ -171,6 +185,7 @@ export async function attach(sock, onChange = () => {}) {
       // torque off immediately (the arm goes limp) and forget any motion in progress
       torque = false;
       sock.target = [...sock.q];
+      sock.v = sock.q.map(() => 0);
       link.send('T 0').catch(e => error = e.message);
       return;
     }
@@ -207,7 +222,7 @@ export async function attach(sock, onChange = () => {}) {
     reading = true;
     try {
       qMeas = await readPositions();
-      if (!torque) { sock.q = sock.clipAll(qMeas); sock.target = [...sock.q]; }
+      if (!torque) { sock.q = sock.clipAll(qMeas); sock.target = [...sock.q]; sock.v = sock.q.map(() => 0); }
     } catch (e) { error = e.message; }
     finally { reading = false; }
   }, READ_MS);
