@@ -217,16 +217,41 @@ export class Arm {
 export function smoothStep(q, v, target, vmax, amax, dt) {
   const qn = [], vn = [];
   for (let i = 0; i < q.length; i++) {
+    // vmax / amax: one number for every joint, or one per joint (from syncLimits)
+    const vm = Array.isArray(vmax) ? vmax[i] : vmax, am = Array.isArray(amax) ? amax[i] : amax;
     const e = target[i] - q[i];
-    const u = amax * dt;   // braking from v = k*u covers dt*u*k(k+1)/2: solve for the fastest k
-    const vBrake = u * (Math.sqrt(1 + 8 * Math.abs(e) / (u * dt)) - 1) / 2;
-    const vWant = Math.sign(e) * Math.min(vmax, vBrake, Math.abs(e) / dt);
-    let vi = v[i] + clamp(vWant - v[i], -amax * dt, amax * dt);
+    const u = am * dt;     // braking from v = k*u covers dt*u*k(k+1)/2: solve for the fastest k
+    const vBrake = u > 0 ? u * (Math.sqrt(1 + 8 * Math.abs(e) / (u * dt)) - 1) / 2 : 0;
+    const vWant = Math.sign(e) * Math.min(vm, vBrake, Math.abs(e) / dt);
+    let vi = v[i] + clamp(vWant - v[i], -am * dt, am * dt);
     let qi = q[i] + vi * dt;
-    if (Math.abs(target[i] - qi) < 1e-4 && Math.abs(vi) <= amax * dt) { qi = target[i]; vi = 0; }
+    if (Math.abs(target[i] - qi) < 1e-4 && Math.abs(vi) <= am * dt) { qi = target[i]; vi = 0; }
     qn.push(qi); vn.push(vi);
   }
   return [qn, vn];
+}
+
+// Joint synchronisation, a copy of motion.sync_limits: per-joint limits scaled by each
+// joint's share of the largest remaining move, so joints [0, n) start and arrive together.
+export function syncLimits(q, v, target, vmax, amax, n = q.length) {
+  const vm = q.map(() => vmax), am = q.map(() => amax);
+  let emax = 0;
+  for (let i = 0; i < n; i++) emax = Math.max(emax, Math.abs(target[i] - q[i]));
+  if (emax < 1e-6) return [vm, am];
+  let lead = 0;
+  for (let i = 1; i < n; i++) if (Math.abs(target[i] - q[i]) > Math.abs(target[lead] - q[lead])) lead = i;
+  const leadSpeed = Math.abs(v[lead]);
+  for (let i = 0; i < n; i++) {
+    const err = target[i] - q[i], e = Math.abs(err), s = e / emax;
+    vm[i] = vmax * s;
+    am[i] = amax * s;
+    // moving away from its target, or faster than its share: give it the deceleration it
+    // needs to stop in time (up to the global limit); proportional joints keep the scaled profile
+    if (v[i] * err < 0) am[i] = amax;
+    else if (Math.abs(v[i]) > s * leadSpeed + 1e-9)
+      am[i] = Math.min(Math.max(am[i], v[i] * v[i] / (2 * Math.max(e, 1e-9))), amax);
+  }
+  return [vm, am];
 }
 
 // Where each joint comes to rest if it brakes as hard as allowed from (q, v) now
@@ -252,7 +277,9 @@ export class SimSocket {
     const dt = this.dt = 1 / hz;
     // the "control loop": follow the target along the smoothed trajectory, like the server
     this._loop = setInterval(() => {
-      const [vmax, amax] = this.limits();
+      let [vmax, amax] = this.limits();
+      if (cfg.sync_joints)       // arm joints start and finish together (gripper on its own)
+        [vmax, amax] = syncLimits(this.q, this.v, this.target, vmax, amax, this.n);
       [this.q, this.v] = smoothStep(this.q, this.v, this.target, vmax, amax, dt);
       this.q = this.clipAll(this.q);
     }, 1000 * dt);

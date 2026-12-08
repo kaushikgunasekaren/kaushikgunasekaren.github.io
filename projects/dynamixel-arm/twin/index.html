@@ -71,7 +71,7 @@
     #camhelp { left: 12px; }
   }
 </style>
-<script src="demo-config.js?v=8a6198c5e1"></script>
+<script src="demo-config.js?v=f4fa446c2e"></script>
 <script type="importmap">{ "imports": { "three": "./static/vendor/three.module.js" } }</script>
 </head>
 <body>
@@ -166,6 +166,10 @@
       <table><thead><tr><th>Joint</th><th>ID</th><th>Model</th><th>°C</th><th>V</th><th>Err</th></tr></thead>
         <tbody id="servos"></tbody></table>
       <div id="buserr" class="msg bad"></div>
+      <!-- shown when a servo has latched an error (e.g. gripper overload): reboots just those
+           servos and they come back holding where they are, no server restart -->
+      <button id="reboot" style="display:none" title="Clear servo errors (overload etc.)">Reboot faulted servos</button>
+      <div id="rebootmsg" class="msg"></div>
     </section>
   </aside>
   <div id="view"><div id="tcp"></div>
@@ -191,7 +195,7 @@ const $ = id => document.getElementById(id);   // tiny helper: element by id
 // Demo mode: a page that defines window.ARM_DEMO runs the in-browser digital twin
 // (static/sim.js) instead of talking to server.py. Nothing controls a robot.
 const DEMO = window.ARM_DEMO || null;
-const sim = DEMO ? await import('./static/sim.js?v=0934aa743b') : null;
+const sim = DEMO ? await import('./static/sim.js?v=6a3e74d678') : null;
 // joint names/limits/IDs and the mesh layout, from the server (or the embedded demo config)
 const cfg = DEMO || await (await fetch('api/config')).json();
 if (DEMO) {
@@ -226,6 +230,7 @@ function connect() {
       setReach(m.ok, m.exact, m.rot_err);
       if (pendingTele) { const p = pendingTele; pendingTele = null; sendTele(p); }
     } else if (m.type === 'error') { $('ikmsg').className = 'msg bad'; $('ikmsg').textContent = m.msg; }
+    else if (m.type === 'info') { $('rebootmsg').textContent = m.msg; }
   };
   ws.onopen = () => { $('codebox').style.display = 'none'; };
   ws.onclose = e => {
@@ -301,6 +306,7 @@ const meas = [...jointsEl.querySelectorAll('.meas')];
 // ---------- buttons
 $('torque').onclick = () => send({ cmd: 'torque', on: !state?.torque });
 $('estop').onclick = () => send({ cmd: 'estop' });
+$('reboot').onclick = () => { $('rebootmsg').textContent = 'Rebooting…'; send({ cmd: 'reboot' }); };
 $('home').onclick = () => send({ cmd: 'home' });
 $('zero').onclick = () => send({ cmd: 'joints', q: Array(N).fill(0) });   // 0 = arm pointing straight up
 $('gopen').onclick = () => send({ cmd: 'gripper', action: 'open' });
@@ -552,6 +558,7 @@ function render() {
     cells[3].textContent = st.temp; cells[4].textContent = st.volt.toFixed(1);
     cells[5].textContent = st.hw_error ? '0x' + st.hw_error.toString(16) : 'ok';
   });
+  $('reboot').style.display = s.status.some(st => st.hw_error) ? '' : 'none';
 }
 </script>
 </body>
