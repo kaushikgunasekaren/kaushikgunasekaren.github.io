@@ -209,7 +209,8 @@ export async function attach(sock, onChange = () => {}) {
   // Stream loop: send the twin's current trajectory point while torque is on
   const streamTimer = setInterval(() => {
     if (!link.connected || !torque || link.busy) return;
-    const line = 'Q ' + sock.q.map(x => (x / D).toFixed(1)).join(' ');
+    // 0.01 deg: coarser rounding makes slow steps uneven, which shakes the arm at starts/stops
+    const line = 'Q ' + sock.q.map(x => (x / D).toFixed(2)).join(' ');
     if (line === lastSent) return;
     lastSent = line;
     link.send(line).catch(e => error = e.message);

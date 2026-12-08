@@ -71,7 +71,7 @@
     #camhelp { left: 12px; }
   }
 </style>
-<script src="demo-config.js?v=2a5bd3cff8"></script>
+<script src="demo-config.js?v=8a6198c5e1"></script>
 <script type="importmap">{ "imports": { "three": "./static/vendor/three.module.js" } }</script>
 </head>
 <body>
@@ -253,7 +253,7 @@ $('ble').onclick = async () => {
   const b = $('ble');
   b.disabled = true; b.textContent = 'Connecting…';
   try {
-    const ble = await import('./static/ble.js?v=52da506ad0');
+    const ble = await import('./static/ble.js?v=f8a6d6d441');
     bleLink = await ble.attach(ws, connected => {
       if (connected) return;
       // link lost: start a fresh twin so a reconnect begins from a clean state
