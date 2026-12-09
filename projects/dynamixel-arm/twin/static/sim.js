@@ -233,7 +233,7 @@ export function smoothStep(q, v, target, vmax, amax, dt) {
 
 // Joint synchronisation, a copy of motion.sync_limits: per-joint limits scaled by each
 // joint's share of the largest remaining move, so joints [0, n) start and arrive together.
-export function syncLimits(q, v, target, vmax, amax, n = q.length) {
+export function syncLimits(q, v, target, vmax, amax, n = q.length, minShare = null) {
   const vm = q.map(() => vmax), am = q.map(() => amax);
   let emax = 0;
   for (let i = 0; i < n; i++) emax = Math.max(emax, Math.abs(target[i] - q[i]));
@@ -242,7 +242,9 @@ export function syncLimits(q, v, target, vmax, amax, n = q.length) {
   for (let i = 1; i < n; i++) if (Math.abs(target[i] - q[i]) > Math.abs(target[lead] - q[lead])) lead = i;
   const leadSpeed = Math.abs(v[lead]);
   for (let i = 0; i < n; i++) {
-    const err = target[i] - q[i], e = Math.abs(err), s = e / emax;
+    const err = target[i] - q[i], e = Math.abs(err);
+    // per-joint floor on the slow-down (the XL-320s jitter when crawling; see motion.py)
+    const s = minShare ? Math.min(Math.max(e / emax, minShare[i] || 0), 1) : e / emax;
     vm[i] = vmax * s;
     am[i] = amax * s;
     // moving away from its target, or faster than its share: give it the deceleration it
@@ -279,7 +281,7 @@ export class SimSocket {
     this._loop = setInterval(() => {
       let [vmax, amax] = this.limits();
       if (cfg.sync_joints)       // arm joints start and finish together (gripper on its own)
-        [vmax, amax] = syncLimits(this.q, this.v, this.target, vmax, amax, this.n);
+        [vmax, amax] = syncLimits(this.q, this.v, this.target, vmax, amax, this.n, this.cfg.sync_min_share);
       [this.q, this.v] = smoothStep(this.q, this.v, this.target, vmax, amax, dt);
       this.q = this.clipAll(this.q);
     }, 1000 * dt);

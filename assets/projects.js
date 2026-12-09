@@ -89,7 +89,7 @@ window.PORTFOLIO_PROJECTS=[
       {
         "heading": "Hardware bring-up",
         "paragraphs": [
-          "Several of the servos had been configured by earlier users, so I scanned each one, set IDs 1-6, moved them all to a 1 Mbps bus, and reset a leftover position limit. The XL-320s are rated for 7.4 V while the board passes 12 V to every port, so they take data from the board and power from a separate buck converter."
+          "Several of the servos had been configured by earlier users, so I scanned each one, set IDs 1-6, moved them all to a 1 Mbps bus, and reset a leftover position limit. The XL-320s are rated for 7.4 V while the board passes 12 V to every port, so they take power from a buck converter wired inline after the XM430s."
         ],
         "bullets": [
           "The board would not show up over USB at all until it had 12 V on its power input, and then every command hung. It turned out to be running a leftover test sketch that never read its serial port, so I flashed the ROBOTIS pass-through sketch with arduino-cli.",
@@ -102,7 +102,7 @@ window.PORTFOLIO_PROJECTS=[
           "Everything the software knows about the arm's shape comes from the team's Fusion 360 STEP export, so the GUI, the website twin, the simulator and the real robot all share one model."
         ],
         "bullets": [
-          "I read the STEP file with OpenCascade: named servo components gave each joint's position, and each servo's output-horn cylinder gave its rotation axis and positive direction. The base yaw servo turned out to be mounted upside down, with its horn bolted to the base.",
+          "I read the STEP file with OpenCascade: named servo components gave each joint's position, and each servo's output-horn cylinder gave its rotation axis and positive direction. The base yaw servo turned out to be mounted upside down, with its horn bolted to the base (the rebuilt arm fixes it in the base).",
           "Checking which part touches each horn and housing split the assembly into links, which I exported as one mesh per link in that joint's frame. The kinematic zero is the CAD pose, and forward kinematics at zero reproduces every joint position and the fingertip point exactly.",
           "A script turns the same data into a URDF with datasheet torque and speed limits and estimated masses, which Isaac Lab converts into the simulated robot."
         ]
@@ -121,8 +121,9 @@ window.PORTFOLIO_PROJECTS=[
       {
         "heading": "Status",
         "paragraphs": [
-          "The arm is assembled and calibrated. Joint zero is the arm pointing straight up, which is easy to set by eye, and each joint's limits were measured on the assembled arm. The elbow bracket stops the elbow at about 70°, so the home pose bends it 65° instead of the CAD's 90° and tilts the wrist to keep the gripper level. Home and GUI control work on the hardware. Bringing the bus up took some debugging: a lengthened cable with two wires swapped held the data line low, and failed XL-320s had to be replaced.",
-          "The first reach policy did not transfer: it was trained with placeholder joint limits, and with the measured ones most of its target region was out of reach, so it stalled 17-19 cm short. I rebuilt the simulated arm with the measured limits, mapped the region the arm reaches comfortably (the elbow stop keeps the tool at least about 28 cm from the base axis), and retrained from the home pose. On the real arm that policy held targets at 11-17 mm, with the elbow pinned on its stop because the simulated elbow sags less than the real one. I then reassembled the arm to match the CAD (the shoulder module turned round and the forearm rolled half a turn), re-measured the joint limits, rebuilt the simulated arm and retrained: in Isaac it reaches every target with a mean error of about 5 mm, and against the control server's simulator it holds most targets at a median of 4-10 mm. Next: run the new policy on the real arm. Motion is now acceleration-limited, so every move ramps up and down instead of starting with a jolt. For real2sim, I plan to weigh the printed links and fit the simulated servo gains and armature to logged step responses. The repository includes a step-by-step how-to-use guide."
+          "I rebuilt the arm for the demo: the base yaw servo now sits fixed in the base with its horn turning the shoulder, and the XL-320s are daisy-chained after the XM430s with an inline buck converter (11.6 V for the XM430s, 7.2 V for the XL-320s). I re-measured every zero and limit on the rebuilt arm, re-seated the shoulder horn so its encoder rollover sits outside the joint range, and rebuilt the simulated arm to match (it tracks within 0.5°, and the tool point matches my kinematics exactly).",
+          "Retrained on the rebuilt arm, the reach policy reaches every target in Isaac with a mean error of about 5 mm. Earlier versions ran on the real arm and held targets at 11-17 mm. Next: run the new policy on the real arm, and for real2sim, weigh the printed links and fit the simulated servo gains to logged step responses.",
+          "The demo: Isaac Sim runs on the laptop as a live digital twin of the real arm, the GUI runs on a phone, and the laptop drives the arm over Bluetooth (an ESP32-S3 bridge to the OpenRB, PIN-locked). A Play show button runs a 70-second routine (wave, pick and place, drawing a circle, a bow) through the normal controller, so the phone view and the Isaac twin follow it live and any GUI command takes over. Arm joints move in sync so they start and finish together, except the XL-320s, which jitter when slowed and so always move briskly. The gripper detects a stall on an object and holds instead of tripping the servo's overload shutdown. A setup script installs everything a fresh clone needs."
         ]
       }
     ]

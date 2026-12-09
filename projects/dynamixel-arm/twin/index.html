@@ -71,7 +71,7 @@
     #camhelp { left: 12px; }
   }
 </style>
-<script src="demo-config.js?v=f4fa446c2e"></script>
+<script src="demo-config.js?v=a8330c83c0"></script>
 <script type="importmap">{ "imports": { "three": "./static/vendor/three.module.js" } }</script>
 </head>
 <body>
@@ -101,10 +101,12 @@
         <button id="gopen">Open gripper</button>
         <button id="gclose">Close gripper</button>
         <button id="stop">Stop</button>
+        <button id="show" title="Play the ~70 s demo routine; any other command takes over">▶ Play show</button>
         <label style="flex:1; display:flex; gap:6px; align-items:center">Speed
           <input id="speed" type="range" min="5" max="100" value="50"></label>
         <span id="speedv">50%</span>
       </div>
+      <div id="showmsg" class="msg"></div>
     </section>
 
     <section>
@@ -195,7 +197,7 @@ const $ = id => document.getElementById(id);   // tiny helper: element by id
 // Demo mode: a page that defines window.ARM_DEMO runs the in-browser digital twin
 // (static/sim.js) instead of talking to server.py. Nothing controls a robot.
 const DEMO = window.ARM_DEMO || null;
-const sim = DEMO ? await import('./static/sim.js?v=6a3e74d678') : null;
+const sim = DEMO ? await import('./static/sim.js?v=8a8d58256e') : null;
 // joint names/limits/IDs and the mesh layout, from the server (or the embedded demo config)
 const cfg = DEMO || await (await fetch('api/config')).json();
 if (DEMO) {
@@ -217,7 +219,7 @@ function connect() {
             : new WebSocket(`ws://${location.host}/ws?code=${encodeURIComponent(getCode())}`);
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
-    if (m.type === 'state') { state = m; render(); }          // 20 Hz: redraw everything
+    if (m.type === 'state') { state = m; render(); showUI(m.show); }   // 20 Hz: redraw everything
     else if (m.type === 'ik') {
       // reply to a typed Cartesian target or a jog
       const el = $('ikmsg');
@@ -229,7 +231,10 @@ function connect() {
       teleBusy = false;
       setReach(m.ok, m.exact, m.rot_err);
       if (pendingTele) { const p = pendingTele; pendingTele = null; sendTele(p); }
-    } else if (m.type === 'error') { $('ikmsg').className = 'msg bad'; $('ikmsg').textContent = m.msg; }
+    } else if (m.type === 'error') {
+      $('ikmsg').className = 'msg bad'; $('ikmsg').textContent = m.msg;
+      $('showmsg').className = 'msg bad'; $('showmsg').textContent = m.msg;
+    }
     else if (m.type === 'info') { $('rebootmsg').textContent = m.msg; }
   };
   ws.onopen = () => { $('codebox').style.display = 'none'; };
@@ -308,6 +313,22 @@ $('torque').onclick = () => send({ cmd: 'torque', on: !state?.torque });
 $('estop').onclick = () => send({ cmd: 'estop' });
 $('reboot').onclick = () => { $('rebootmsg').textContent = 'Rebooting…'; send({ cmd: 'reboot' }); };
 $('home').onclick = () => send({ cmd: 'home' });
+let showOn = false;
+// the demo routine's status (server only: the browser-only twin has no show, so no button)
+function showUI(sh) {
+  $('show').style.display = sh ? '' : 'none';
+  if (!sh) return;
+  if (sh.running) {
+    $('showmsg').className = 'msg ok';
+    $('showmsg').textContent = `Show: ${sh.title} (${Math.round(sh.progress * 100)}%) — any command takes over`;
+  } else if (showOn) {
+    $('showmsg').className = 'msg';
+    $('showmsg').textContent = 'Show finished: the arm is all yours.';
+  }
+  showOn = sh.running;
+  $('show').textContent = showOn ? '■ Stop show' : '▶ Play show';
+}
+$('show').onclick = () => send({ cmd: 'show', action: showOn ? 'stop' : 'play' });
 $('zero').onclick = () => send({ cmd: 'joints', q: Array(N).fill(0) });   // 0 = arm pointing straight up
 $('gopen').onclick = () => send({ cmd: 'gripper', action: 'open' });
 $('gclose').onclick = () => send({ cmd: 'gripper', action: 'close' });
