@@ -102,11 +102,13 @@
         <button id="gclose">Close gripper</button>
         <button id="stop">Stop</button>
         <button id="show" title="Play the ~2 min demo routine; any other command takes over">▶ Play show</button>
+        <button id="policy" title="Run the reach policy trained in Isaac Lab; drag the tool gizmo to move its target">Policy: off</button>
         <label style="flex:1; display:flex; gap:6px; align-items:center">Speed
           <input id="speed" type="range" min="5" max="100" value="50"></label>
         <span id="speedv">50%</span>
       </div>
       <div id="showmsg" class="msg"></div>
+      <div id="policymsg" class="msg"></div>
     </section>
 
     <section>
@@ -219,7 +221,7 @@ function connect() {
             : new WebSocket(`ws://${location.host}/ws?code=${encodeURIComponent(getCode())}`);
   ws.onmessage = e => {
     const m = JSON.parse(e.data);
-    if (m.type === 'state') { state = m; render(); showUI(m.show); }   // 20 Hz: redraw everything
+    if (m.type === 'state') { state = m; render(); showUI(m.show); policyUI(m.policy); }   // 20 Hz: redraw everything
     else if (m.type === 'ik') {
       // reply to a typed Cartesian target or a jog
       const el = $('ikmsg');
@@ -313,7 +315,21 @@ $('torque').onclick = () => send({ cmd: 'torque', on: !state?.torque });
 $('estop').onclick = () => send({ cmd: 'estop' });
 $('reboot').onclick = () => { $('rebootmsg').textContent = 'Rebooting…'; send({ cmd: 'reboot' }); };
 $('home').onclick = () => send({ cmd: 'home' });
-let showOn = false;
+let showOn = false, policyOn = false;
+$('policy').onclick = () => send({ cmd: 'policy', action: policyOn ? 'off' : 'on' });
+// reach-policy mode (server only; the browser twin has no policy, so no button)
+function policyUI(p) {
+  $('policy').style.display = p && p.available ? '' : 'none';
+  if (!p) return;
+  policyOn = p.on;
+  $('policy').textContent = p.on ? 'Policy: ON' : 'Policy: off';
+  $('policy').classList.toggle('on', p.on);
+  const t = p.target ? p.target.map(v => Math.round(v * 1000)).join(', ') : '';
+  $('policymsg').className = 'msg' + (p.on ? ' ok' : '');
+  $('policymsg').textContent = p.on
+    ? `Policy holding the tool at (${t}) mm. Drag the gizmo to move the target; any other command takes over.`
+    : '';
+}
 // the demo routine's status (server only: the browser-only twin has no show, so no button)
 function showUI(sh) {
   $('show').style.display = sh ? '' : 'none';
