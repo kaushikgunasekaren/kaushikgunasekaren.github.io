@@ -25,6 +25,19 @@ if(!project){
     const section=document.createElement('section');section.append(text('h2',s.heading));
     (s.paragraphs||[]).forEach(t=>section.append(text('p',t)));
     if(s.bullets?.length){const ul=document.createElement('ul');s.bullets.forEach(t=>ul.append(text('li',t)));section.append(ul)}
+    // Linked evidence is optional. Render descriptions as text and restrict links to HTTPS.
+    if(s.items?.length){
+      const ul=document.createElement('ul');
+      s.items.forEach(item=>{
+        const li=text('li',item.text);
+        (item.links||[]).forEach(source=>{
+          const href=safeLink(source.href);
+          if(href){const a=text('a',source.label);a.href=href;a.target='_blank';a.rel='noopener';li.append(document.createTextNode(' · '),a)}
+        });
+        ul.append(li);
+      });
+      section.append(ul);
+    }
     root.append(section);
   });
   const source=safeLink(project.link);
