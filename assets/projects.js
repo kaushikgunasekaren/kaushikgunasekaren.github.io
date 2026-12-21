@@ -3,7 +3,7 @@
  * short/name: canvas label and full title; when: role/date; tags: plain-text chips;
  * pts: plain-text overview bullets; link: optional original source/repository URL.
  * demo: optional sensors/timeline/blimp/twin/cooling/arm interactive module.
- * sections: optional [{heading, paragraphs:[], bullets:[]}] for a longer case study.
+ * sections: optional [{heading, paragraphs:[], bullets:[], items:[{text, links:[{label, href}]}]}].
  * Add one entry and copy projects/_template/index.html to projects/<id>/index.html.
  * Set data-project in that copied page to the same id. No layout arrays to update.
  * Text is rendered with textContent, not interpreted as HTML. Keep claims factual.
@@ -330,6 +330,133 @@ window.PORTFOLIO_PROJECTS=[
     "pts": [
       "Designing, with a team of four, an open-source robotic leg that hobbyists can buy pre-built or customize from open files.",
       "3D-printed structure with metal fasteners; Python over UART/I2C; Bluetooth phone control."
+    ]
+  },
+  {
+    "id": "open-source",
+    "short": "Open Source",
+    "name": "Open Source Contributions",
+    "when": "Upstream work in robotics, simulation, and scientific Python",
+    "tags": [
+      "ROS 2",
+      "simulation",
+      "kinematics",
+      "C++",
+      "Python"
+    ],
+    "pts": [
+      "I like fixing the little things that make a robot or simulator behave unexpectedly. I turn those surprises into a reproducible test and a patch when I can.",
+      "My upstream work includes a ROS 2 steering-limit fix backported to Jazzy, a Newton soft-body import fix, and numerical fixes in IKPy and SciPy."
+    ],
+    "sections": [
+      {
+        "heading": "Merged code changes",
+        "items": [
+          {
+            "text": "Reject inverted position, velocity, and acceleration bounds in the tricycle steering limiter. The project also backported the fix to ROS 2 Jazzy.",
+            "links": [
+              {
+                "label": "ros2_controllers #2812",
+                "href": "https://github.com/ros-controls/ros2_controllers/pull/2812"
+              },
+              {
+                "label": "Jazzy backport #2870",
+                "href": "https://github.com/ros-controls/ros2_controllers/pull/2870"
+              }
+            ]
+          },
+          {
+            "text": "Use a physical fallback particle radius when importing USD volume deformables with the stock setting, while preserving non-stock radius overrides.",
+            "links": [
+              {
+                "label": "Newton #4816",
+                "href": "https://github.com/newton-physics/newton/pull/4816"
+              }
+            ]
+          },
+          {
+            "text": "Normalize hinge and slide joint axes imported from MJCF, and reject zero axes.",
+            "links": [
+              {
+                "label": "IKPy #204",
+                "href": "https://github.com/Phylliade/ikpy/pull/204"
+              }
+            ]
+          },
+          {
+            "text": "Forward all arguments in the Gazebo message CLI wrapper, so a flag and its separate value reach the executable together.",
+            "links": [
+              {
+                "label": "gz-msgs #638",
+                "href": "https://github.com/gazebosim/gz-msgs/pull/638"
+              }
+            ]
+          },
+          {
+            "text": "Fix Canberra distance at the signed 64-bit integer limit so the result is nonnegative and independent of argument order.",
+            "links": [
+              {
+                "label": "SciPy #26492",
+                "href": "https://github.com/scipy/scipy/pull/26492"
+              }
+            ]
+          },
+          {
+            "text": "Correct momentum aliases so both spellings resolve to the CODATA 2022 constants.",
+            "links": [
+              {
+                "label": "SciPy #26501",
+                "href": "https://github.com/scipy/scipy/pull/26501"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Documentation contributions",
+        "items": [
+          {
+            "text": "Corrected two typos in the Python renderer and MJWarp docs. MuJoCo integrated both edits in a separate upstream commit.",
+            "links": [
+              {
+                "label": "MuJoCo #3707",
+                "href": "https://github.com/google-deepmind/mujoco/pull/3707"
+              },
+              {
+                "label": "Upstream commit",
+                "href": "https://github.com/google-deepmind/mujoco/commit/c3e3ce47e6ed2519d7200df410644925d7bd279a"
+              }
+            ]
+          },
+          {
+            "text": "Fixed a comment typo in the ROS 2 Topic Keys tutorial example. No behavior change.",
+            "links": [
+              {
+                "label": "ROS 2 documentation #7314",
+                "href": "https://github.com/ros2/ros2_documentation/pull/7314"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Open pull requests",
+        "items": [
+          {
+            "text": "In Spatial Math Toolbox for Python, I have open fixes for degenerate rotation axes and for how pose matrices apply a change of frame.",
+            "links": [
+              {
+                "label": "Spatial Math #316",
+                "href": "https://github.com/rai-opensource/spatialmath-python/pull/316"
+              },
+              {
+                "label": "Spatial Math #320",
+                "href": "https://github.com/rai-opensource/spatialmath-python/pull/320"
+              }
+            ]
+          }
+        ]
+      }
     ]
   },
   {
