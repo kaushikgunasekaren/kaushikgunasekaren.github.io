@@ -23,6 +23,7 @@ projects/
   amass/index.html             AMASS Lab Blimp
   arms/index.html              ARMS Club
   spider/index.html            Spider Arm open-source robotic leg
+  open-source/index.html      Open-source contribution highlights and PR links
   wh/index.html                Warehouse Robot Navigation
   sdm/index.html               Sun Devil Motorsports
   ta/index.html                RAS 101 Learning Assistant
@@ -75,7 +76,7 @@ Landing pages share a renderer and styles but show only their matching project's
 
 ## Common edits
 
-- **Add more detail to an existing page:** update its object in `assets/projects.js`. Use `pts` for overview bullets and `sections` for longer explanations. The home panel and landing page stay in sync.
+- **Add more detail to an existing page:** update its object in `assets/projects.js`. Use `pts` for overview bullets and `sections` for longer explanations. A section can include `items` with plain `text` and optional `links` (`label` and `href`) for public sources. The home panel and landing page stay in sync.
 - **Change the theme:** update CSS variables in `assets/styles.css`.
 - **Change the biography, skills, or contact links:** edit the matching sections in `index.html`.
 - **Replace the resume:** replace `3-resume.pdf`, keeping the name or updating its link in `index.html`. Update the `RES` array in `assets/resume.js` as well; it is a text index, not an automatic PDF parser.
