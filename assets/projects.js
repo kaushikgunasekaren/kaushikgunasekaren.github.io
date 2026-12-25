@@ -463,6 +463,15 @@ window.PORTFOLIO_PROJECTS=[
                 "href": "https://github.com/mikedh/trimesh/pull/2804"
               }
             ]
+          },
+          {
+            "text": "In Bullet Physics, I have an open fix for planar joint axes that became NaN when the rotation axis pointed along -X.",
+            "links": [
+              {
+                "label": "bullet3 #4851",
+                "href": "https://github.com/bulletphysics/bullet3/pull/4851"
+              }
+            ]
           }
         ]
       }
