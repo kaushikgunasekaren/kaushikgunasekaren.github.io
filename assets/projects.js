@@ -472,6 +472,15 @@ window.PORTFOLIO_PROJECTS=[
                 "href": "https://github.com/bulletphysics/bullet3/pull/4851"
               }
             ]
+          },
+          {
+            "text": "In pyntcloud, I have an open fix for random mesh sampling, which bunched points toward one corner of each triangle.",
+            "links": [
+              {
+                "label": "pyntcloud #380",
+                "href": "https://github.com/daavoo/pyntcloud/pull/380"
+              }
+            ]
           }
         ]
       }
