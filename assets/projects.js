@@ -465,11 +465,15 @@ window.PORTFOLIO_PROJECTS=[
             ]
           },
           {
-            "text": "In Bullet Physics, I have an open fix for planar joint axes that became NaN when the rotation axis pointed along -X.",
+            "text": "In Bullet Physics, I have open fixes for planar joint axes that became NaN when the rotation axis pointed along -X and for createMultiBody ignoring planar joints.",
             "links": [
               {
                 "label": "bullet3 #4851",
                 "href": "https://github.com/bulletphysics/bullet3/pull/4851"
+              },
+              {
+                "label": "bullet3 #4857",
+                "href": "https://github.com/bulletphysics/bullet3/pull/4857"
               }
             ]
           },
