@@ -485,6 +485,15 @@ window.PORTFOLIO_PROJECTS=[
                 "href": "https://github.com/daavoo/pyntcloud/pull/380"
               }
             ]
+          },
+          {
+            "text": "In yourdfpy, I have an open fix for splitting a URDF along joints, which failed when one split joint sat below another.",
+            "links": [
+              {
+                "label": "yourdfpy #81",
+                "href": "https://github.com/clemense/yourdfpy/pull/81"
+              }
+            ]
           }
         ]
       }
