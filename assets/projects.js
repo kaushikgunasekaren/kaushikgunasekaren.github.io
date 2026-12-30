@@ -494,6 +494,15 @@ window.PORTFOLIO_PROJECTS=[
                 "href": "https://github.com/clemense/yourdfpy/pull/81"
               }
             ]
+          },
+          {
+            "text": "In robosuite, I have an open fix for the arm controller storing its reset goal in the wrong frame, which made the arm drift in mobile base mode.",
+            "links": [
+              {
+                "label": "robosuite #900",
+                "href": "https://github.com/ARISE-Initiative/robosuite/pull/900"
+              }
+            ]
           }
         ]
       }
