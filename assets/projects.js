@@ -503,6 +503,15 @@ window.PORTFOLIO_PROJECTS=[
                 "href": "https://github.com/ARISE-Initiative/robosuite/pull/900"
               }
             ]
+          },
+          {
+            "text": "In PyPose, I have an open fix for batched matrix-vector products, which could overwrite neighboring memory when writing into an output view.",
+            "links": [
+              {
+                "label": "PyPose #562",
+                "href": "https://github.com/pypose/pypose/pull/562"
+              }
+            ]
           }
         ]
       }
