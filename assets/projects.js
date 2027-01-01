@@ -409,6 +409,15 @@ window.PORTFOLIO_PROJECTS=[
                 "href": "https://github.com/scipy/scipy/pull/26501"
               }
             ]
+          },
+          {
+            "text": "Use the interval bounds in GTSAM's Fourier basis, and fix an out-of-bounds write in its derivative weights for even sizes.",
+            "links": [
+              {
+                "label": "GTSAM #3157",
+                "href": "https://github.com/borglab/gtsam/pull/3157"
+              }
+            ]
           }
         ]
       },
@@ -474,15 +483,6 @@ window.PORTFOLIO_PROJECTS=[
               {
                 "label": "bullet3-legacy #287",
                 "href": "https://github.com/bulletphysics/bullet3-legacy/pull/287"
-              }
-            ]
-          },
-          {
-            "text": "In GTSAM, I have an open fix for the Fourier basis, which ignored the interval bounds passed to it.",
-            "links": [
-              {
-                "label": "GTSAM #3157",
-                "href": "https://github.com/borglab/gtsam/pull/3157"
               }
             ]
           },
