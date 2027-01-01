@@ -465,6 +465,19 @@ window.PORTFOLIO_PROJECTS=[
             ]
           },
           {
+            "text": "In Bullet Physics, I have open fixes for planar joint axes that became NaN when the rotation axis pointed along -X and for createMultiBody ignoring planar joints.",
+            "links": [
+              {
+                "label": "bullet3-legacy #286",
+                "href": "https://github.com/bulletphysics/bullet3-legacy/pull/286"
+              },
+              {
+                "label": "bullet3-legacy #287",
+                "href": "https://github.com/bulletphysics/bullet3-legacy/pull/287"
+              }
+            ]
+          },
+          {
             "text": "In pyntcloud, I have an open fix for random mesh sampling, which bunched points toward one corner of each triangle.",
             "links": [
               {
