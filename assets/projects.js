@@ -478,6 +478,15 @@ window.PORTFOLIO_PROJECTS=[
             ]
           },
           {
+            "text": "In GTSAM, I have an open fix for the Fourier basis, which ignored the interval bounds passed to it.",
+            "links": [
+              {
+                "label": "GTSAM #3157",
+                "href": "https://github.com/borglab/gtsam/pull/3157"
+              }
+            ]
+          },
+          {
             "text": "In pyntcloud, I have an open fix for random mesh sampling, which bunched points toward one corner of each triangle.",
             "links": [
               {
