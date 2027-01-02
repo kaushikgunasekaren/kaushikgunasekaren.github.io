@@ -418,6 +418,15 @@ window.PORTFOLIO_PROJECTS=[
                 "href": "https://github.com/borglab/gtsam/pull/3157"
               }
             ]
+          },
+          {
+            "text": "Fix joining vertex colors in trimesh, which always raised a TypeError.",
+            "links": [
+              {
+                "label": "trimesh #2804",
+                "href": "https://github.com/mikedh/trimesh/pull/2804"
+              }
+            ]
           }
         ]
       },
@@ -461,15 +470,6 @@ window.PORTFOLIO_PROJECTS=[
               {
                 "label": "Spatial Math #320",
                 "href": "https://github.com/rai-opensource/spatialmath-python/pull/320"
-              }
-            ]
-          },
-          {
-            "text": "In trimesh, I have an open fix for joining vertex colors, which always raised a TypeError.",
-            "links": [
-              {
-                "label": "trimesh #2804",
-                "href": "https://github.com/mikedh/trimesh/pull/2804"
               }
             ]
           },
